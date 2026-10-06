@@ -6,4 +6,5 @@ export {
   TOTAL_STATUS,
   RECONCILE_STATUS,
   DEFAULT_OPTIONS,
+  ORDERING,
 } from './reconcile.js';

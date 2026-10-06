@@ -60,6 +60,11 @@ describe('a well-formed statement', () => {
     assert.deepEqual(input.items.map((i) => i.runningBalance), [7215.85, 7058.48, 1558.48]);
     assert.deepEqual(input.items.map((i) => i.sequence), ['000000', '000001', '000002']);
   });
+
+  test('v0.4.1: tells the gate the sequence is the print order', () => {
+    const input = sectionToReconcileInput(sampleStatement().sections[0]);
+    assert.deepEqual(input.options, { ordering: 'printed' });
+  });
 });
 
 describe('malformations are rejected, each named by path', () => {

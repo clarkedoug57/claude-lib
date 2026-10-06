@@ -28,7 +28,7 @@
  *               fee?, expectedFee? both null/absent = no fee check for the line }]
  *            `date` and `sequence` may be strings or Date objects; they order
  *            the items for the running-balance path (date, then sequence).
- *   options  { balanceTolerance, quantityTolerance, totalTolerancePct, totalMateriality }
+ *   options  { balanceTolerance, quantityTolerance, totalTolerancePct, totalMateriality, ordering }
  *
  * OUTPUT
  *   { balance, positions, fees, total, status, evidence } — see the shape
@@ -47,6 +47,13 @@
  *   (a caller passes its insertion timestamp). Items without a sequence
  *   compare equal and keep input order — the stable-sort behaviour every
  *   hand-built fixture relies on.
+ *
+ *   options.ordering = 'printed' (v0.4.1) orders by `sequence` alone: the
+ *   caller says the sequence IS the issuer's print order, which is the order
+ *   its running balances were computed in. A bank may print a line out of date
+ *   order (measured: a Dec 27 reversal printed after the Dec 29 lines); sorting
+ *   that by date makes the running-balance path take the wrong last line and
+ *   report paths-disagree on a statement whose every figure is right.
  */
 
 export const BALANCE_PATH = Object.freeze({
@@ -90,7 +97,11 @@ export const DEFAULT_OPTIONS = Object.freeze({
   totalTolerancePct: 1.0,
   /** Per-account materiality in currency units — variance below this is noise. */
   totalMateriality: 100,
+  /** Running-balance path order: 'date-then-sequence', or 'printed' (sequence alone). */
+  ordering: 'date-then-sequence',
 });
+
+export const ORDERING = Object.freeze({ DATE_THEN_SEQUENCE: 'date-then-sequence', PRINTED: 'printed' });
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const round4 = (n) => Math.round((Number(n) || 0) * 10000) / 10000;
@@ -106,6 +117,9 @@ export function reconcile({ opening, closing, items, options } = {}) {
     throw new TypeError('reconcile: opening and closing are required — the caller decides what a missing anchor means');
   }
   const opt = { ...DEFAULT_OPTIONS, ...(options || {}) };
+  if (!Object.values(ORDERING).includes(opt.ordering)) {
+    throw new TypeError(`reconcile: unknown ordering "${opt.ordering}" — one of ${Object.values(ORDERING).join(', ')}`);
+  }
   const list = Array.isArray(items) ? items.filter(Boolean) : [];
 
   const openingBalance = Number(opening.balance) || 0;
@@ -126,11 +140,21 @@ export function reconcile({ opening, closing, items, options } = {}) {
   let printedVariance = null;
   const allCarryRunning = list.length > 0 && list.every((item) => item.runningBalance != null);
   if (allCarryRunning && closing.printed === true) {
-    const ordered = [...list].sort(
-      (a, b) => dateKey(a.date).localeCompare(dateKey(b.date))
-        || sequenceKey(a.sequence).localeCompare(sequenceKey(b.sequence)),
-    );
-    const last = ordered[ordered.length - 1];
+    const bySequence = (a, b) => sequenceKey(a.sequence).localeCompare(sequenceKey(b.sequence));
+    const byDate = (a, b) => dateKey(a.date).localeCompare(dateKey(b.date)) || bySequence(a, b);
+    let last = null;
+    if (opt.ordering === ORDERING.PRINTED) {
+      // The issuer's running balances chain in print order — forward (oldest
+      // first) or backward (a newest-first list). The chain's end is the close.
+      const seq = [...list].sort(bySequence);
+      const links = (prev, it) => Math.abs(round2(Number(prev.runningBalance) + Number(it.amount)) - round2(Number(it.runningBalance))) <= opt.balanceTolerance;
+      const forward = seq.every((it, i) => i === 0 || links(seq[i - 1], it));
+      const backward = seq.every((it, i) => i === seq.length - 1 || links(seq[i + 1], it));
+      if (forward) last = seq[seq.length - 1];
+      else if (backward) last = seq[0];
+    }
+    // No unbroken chain in either direction (or date ordering asked for): date, then sequence.
+    if (!last) { const ordered = [...list].sort(byDate); last = ordered[ordered.length - 1]; }
     printedComputed = round2(Number(last.runningBalance) || 0);
     printedVariance = round2(printedComputed - closingBalance);
   }

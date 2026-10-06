@@ -193,6 +193,49 @@ describe('balance — same-day ordering by sequence', () => {
   });
 });
 
+describe("balance — ordering: 'printed' (v0.4.1)", () => {
+  // The shape measured on a real bank statement (PCC S280; synthetic figures):
+  // the last line printed is a reversal dated BEFORE the lines above it. The
+  // issuer's running balances run in print order; the printed close is the
+  // last PRINTED line's balance.
+  const printedOutOfDateOrder = () => [
+    { id: 'a', kind: 'line', date: '2024-12-29', sequence: '000000', amount: -5.00, runningBalance: 995.00 },
+    { id: 'b', kind: 'line', date: '2024-12-29', sequence: '000001', amount: -0.25, runningBalance: 994.75 },
+    { id: 'c', kind: 'line', date: '2024-12-27', sequence: '000002', amount: -100.00, runningBalance: 894.75 },
+  ];
+
+  test('printed order walks the sequence alone — balanced', () => {
+    const r = reconcile({ opening: opening(1000), closing: closing(894.75, { printed: true }), items: printedOutOfDateOrder(), options: { ordering: 'printed' } });
+    assert.equal(r.balance.path, BALANCE_PATH.RUNNING_BALANCE);
+    assert.equal(r.balance.status, 'balanced');
+    assert.equal(r.balance.computed, 894.75);
+  });
+
+  test('the default date order takes the wrong last line on the same items — paths-disagree', () => {
+    const r = reconcile({ opening: opening(1000), closing: closing(894.75, { printed: true }), items: printedOutOfDateOrder() });
+    assert.equal(r.balance.path, BALANCE_PATH.PATHS_DISAGREE);
+    assert.equal(r.status, 'out-of-balance');
+  });
+
+  test('a newest-first list chains backward — its FIRST printed line is the close', () => {
+    const newestFirst = printedOutOfDateOrder().reverse().map((it, i) => ({ ...it, sequence: String(i).padStart(6, '0') }));
+    const r = reconcile({ opening: opening(1000), closing: closing(894.75, { printed: true }), items: newestFirst, options: { ordering: 'printed' } });
+    assert.equal(r.balance.path, BALANCE_PATH.RUNNING_BALANCE);
+    assert.equal(r.balance.status, 'balanced');
+  });
+
+  test('printed order still catches a real duplicate (the sum disagrees)', () => {
+    const items = [...printedOutOfDateOrder(), { id: 'd', kind: 'line', date: '2024-12-27', sequence: '000003', amount: -100.00, runningBalance: 894.75 }];
+    const r = reconcile({ opening: opening(1000), closing: closing(894.75, { printed: true }), items, options: { ordering: 'printed' } });
+    assert.equal(r.balance.path, BALANCE_PATH.PATHS_DISAGREE);
+    assert.equal(r.status, 'out-of-balance');
+  });
+
+  test('an unknown ordering is refused, never silently defaulted', () => {
+    assert.throws(() => reconcile({ opening: opening(0), closing: closing(0), items: [], options: { ordering: 'by-amount' } }), /unknown ordering/);
+  });
+});
+
 describe('the multi-fill partial order is NOT a duplicate', () => {
   const fills = () => [
     trade('sell', { qty: 200, total: 5960.01, fee: FEE, date: '2026-04-30' }),
@@ -370,7 +413,7 @@ describe('input contract', () => {
   });
 
   test('defaults are the documented tolerances, evidence counts items, no Date leaks into the result', () => {
-    assert.deepEqual(DEFAULT_OPTIONS, { balanceTolerance: 0.005, quantityTolerance: 0.0001, totalTolerancePct: 1.0, totalMateriality: 100 });
+    assert.deepEqual(DEFAULT_OPTIONS, { balanceTolerance: 0.005, quantityTolerance: 0.0001, totalTolerancePct: 1.0, totalMateriality: 100, ordering: 'date-then-sequence' });
     const r = reconcile({
       opening: opening(1),
       closing: closing(1, { printed: true }),

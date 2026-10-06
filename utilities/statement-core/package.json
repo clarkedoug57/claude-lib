@@ -1,6 +1,6 @@
 {
   "name": "@claude-lib/statement-core",
-  "version": "0.1.0",
+  "version": "0.4.1",
   "description": "The period reconciliation gate: opening balance plus signed items must equal the closing balance; per-position quantities likewise. Pure. Knows no app vocabulary.",
   "type": "module",
   "exports": "./src/index.js",

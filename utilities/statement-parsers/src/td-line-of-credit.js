@@ -31,11 +31,17 @@ export const FINGERPRINT = Object.freeze({
 
 const DATE_CELL = /^[A-Z][a-z]{2} \d{2}$/;
 
+// v0.4.1: a month name can be split at ANY letter ("Sept ember", measured on
+// the Sep 2026 statement), not only "M arch" / "M ay". Each full month name
+// becomes a pattern that allows one space between any two of its letters.
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const SPLIT_MONTHS = MONTH_NAMES.map((m) => [new RegExp(`\\b${m.split('').join(' ?')}\\b`, 'g'), m]);
+
 /** Re-join the kerning splits the TD extractor produces in header lines only. */
-const mend = (s) => collapse(s)
-  .replace(/St\s*at\s*ement/gi, 'Statement')
-  .replace(/\bt\s+o\b/g, 'to')
-  .replace(/\bM\s+(arch|ay)\b/g, 'M$1');
+const mend = (s) => SPLIT_MONTHS.reduce(
+  (t, [re, m]) => t.replace(re, m),
+  collapse(s).replace(/St\s*at\s*ement/gi, 'Statement').replace(/\bt\s+o\b/g, 'to'),
+);
 
 function classify(t) {
   if (/OPENING BALANCE/.test(t)) return 'Opening balance row, carried as the section opening';

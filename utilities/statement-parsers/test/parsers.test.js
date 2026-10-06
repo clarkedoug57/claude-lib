@@ -97,6 +97,38 @@ describe('the refusal rule', () => {
     assert.throws(() => PARSERS['td-line-of-credit'].parse(pages), /does not reconcile/);
   });
 
+  test('v0.4.1: a TD line-of-credit period whose month names are split mid-word still reads (measured: "Sept ember")', () => {
+    const spec = specs.find((s) => s.fixture.provenance.parser === 'td-line-of-credit');
+    const pages = JSON.parse(JSON.stringify(spec.fixture.raw.pages));
+    const p = pages.findIndex((rows) => rows.some((r) => /St\s*at\s*ement Period:/i.test(r)));
+    const i = pages[p].findIndex((r) => /St\s*at\s*ement Period:/i.test(r));
+    const before = pages[p][i];
+    // Re-join any split the fixture already carries, then split every month name after its 4th letter.
+    const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const joined = before.replace(/\bM\s+(arch|ay)\b/g, 'M$1');
+    pages[p][i] = MONTHS.reduce((t, m) => t.replaceAll(m, m.length > 4 ? `${m.slice(0, 4)} ${m.slice(4)}` : `${m.slice(0, 1)} ${m.slice(1)}`), joined);
+    assert.notEqual(pages[p][i], before, 'the period row must actually carry a mid-word split');
+    assert.deepEqual(PARSERS['td-line-of-credit'].parse(pages), spec.fixture.statement);
+  });
+
+  test('v0.4.1: a ledger printed out of date order still reconciles (the gate walks print order)', () => {
+    const spec = specs.find((s) => s.fixture.provenance.parser === 'simplii-chequing');
+    const pages = JSON.parse(JSON.stringify(spec.fixture.raw.pages));
+    // Give the LAST printed transaction a date earlier than the line above it, keeping every
+    // amount and running balance — the shape measured on a real December 2024 statement.
+    const tx = (r) => /^[A-Z][a-z]{2} \d{2}\s{2,}[A-Z][a-z]{2} \d{2}\s{2,}/.test(r.trim()) && !/BALANCE FORWARD/.test(r);
+    let p = -1; let i = -1;
+    pages.forEach((rows, pi) => rows.forEach((r, ri) => { if (tx(r)) { p = pi; i = ri; } }));
+    const prevDates = (() => { for (let pi = p; pi >= 0; pi--) for (let ri = (pi === p ? i - 1 : pages[pi].length - 1); ri >= 0; ri--) if (tx(pages[pi][ri])) return pages[pi][ri].trim().slice(0, 6); return null; })();
+    assert.ok(prevDates);
+    const [mon, day] = prevDates.split(' ');
+    const earlier = `${mon} ${String(Math.max(1, Number(day) - 1)).padStart(2, '0')}`;
+    assert.notEqual(earlier, prevDates, 'the fixture must leave room for an earlier date (never a vacuous pass)');
+    pages[p][i] = pages[p][i].replace(/^(\s*)[A-Z][a-z]{2} \d{2}(\s{2,})[A-Z][a-z]{2} \d{2}/, `$1${earlier}$2${earlier}`);
+    const s = PARSERS['simplii-chequing'].parse(pages);
+    assert.equal(s.sections[0].items.at(-1).date.slice(5), `${String(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(mon) + 1).padStart(2, '0')}-${earlier.slice(4)}`);
+  });
+
   test('text no fingerprint recognises parses nothing', () => {
     const r = parseDocument([['Some Card Company', 'Your account at a glance', 'nothing here'.repeat(20)]]);
     assert.equal(r.detection.outcome, DETECT_OUTCOME.UNKNOWN);

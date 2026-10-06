@@ -68,6 +68,11 @@ export function statementToolSchema() {
  * already carry the SIGNED amount, so no vocabulary is applied here — that is
  * the whole point of the canonical model. `printed` on the closing anchor lets
  * the gate trust the running balances when the issuer printed the close.
+ *
+ * v0.4.1: a LineItem's `sequence` is its PRINT order (schema), and the issuer
+ * computed its running balances in that order — so the gate is told to walk
+ * the items in sequence alone (`ordering: 'printed'`), never re-sorted by date.
+ * A bank that prints a reversal after later-dated lines is still balanced.
  */
 export function sectionToReconcileInput(section) {
   const items = (section.items || []).map((it, i) => ({
@@ -83,5 +88,6 @@ export function sectionToReconcileInput(section) {
     opening: { balance: section.opening.balance, positions: positionsOf(section.positions?.opening) },
     closing: { balance: section.closing.balance, printed: section.closing.printed === true, positions: positionsOf(section.positions?.closing) },
     items,
+    options: { ordering: 'printed' },
   };
 }

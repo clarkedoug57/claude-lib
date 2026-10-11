@@ -1,0 +1,11 @@
+{
+  "name": "@claude-lib/local-date",
+  "version": "0.5.0",
+  "description": "What day it is in ONE named zone, whatever clock the code runs on (browser, serverless function, container), plus exact arithmetic on dates already written down. The zone is the caller's; the library never reads the machine's. Pure.",
+  "type": "module",
+  "exports": "./src/index.js",
+  "claudeLib": {
+    "class": "utility"
+  },
+  "dependencies": {}
+}

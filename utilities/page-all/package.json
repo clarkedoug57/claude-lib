@@ -1,0 +1,11 @@
+{
+  "name": "@claude-lib/page-all",
+  "version": "0.5.0",
+  "description": "Read a range-paged query to completion: a builder returns a fresh query, the loop applies .range() page by page until a short page, and a database error is thrown, never swallowed. Written for PostgREST's silent 1,000-row cap; any builder with .order()/.range() returning { data, error } fits. Pure.",
+  "type": "module",
+  "exports": "./src/index.js",
+  "claudeLib": {
+    "class": "utility"
+  },
+  "dependencies": {}
+}

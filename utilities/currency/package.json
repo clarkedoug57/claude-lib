@@ -1,0 +1,11 @@
+{
+  "name": "@claude-lib/currency",
+  "version": "0.5.0",
+  "description": "One conversion rule into an app's base currency: an amount in the named foreign currency is multiplied by the rate; anything else is already base; a missing amount is 0, a missing rate is 1. Pure.",
+  "type": "module",
+  "exports": "./src/index.js",
+  "claudeLib": {
+    "class": "utility"
+  },
+  "dependencies": {}
+}

@@ -1,0 +1,11 @@
+{
+  "name": "@claude-lib/number",
+  "version": "0.5.0",
+  "description": "The numeric helpers every app on this stack rewrites: a number from anything (never NaN), a number or null from a printed figure, rounding to the cent, clamp, median. Pure. Knows no app.",
+  "type": "module",
+  "exports": "./src/index.js",
+  "claudeLib": {
+    "class": "utility"
+  },
+  "dependencies": {}
+}

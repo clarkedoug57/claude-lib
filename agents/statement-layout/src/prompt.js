@@ -31,6 +31,7 @@ export const SYSTEM_PROMPT = [
   '',
   'THE MODEL',
   'A Statement has an issuer, a documentType, a currency, a period {start, end}, one AccountSection per account the document reports, and an ignored[] list.',
+  'currency is the ISO code the document itself names (a heading, a column, "CAD", "US dollars"). A "$" sign alone names no currency: then use the default currency the request states. Never infer a currency from the symbol, the issuer or the language.',
   'An AccountSection has identity {accountNumber, holders, label}, an opening balance and a closing balance exactly as the issuer prints them (printed: true when the figure is on the page), items[] in print order, and positions (null unless it is an investment account).',
   'A LineItem has date (the date the issuer\'s period totals use — usually the transaction date, not the posting date), effectiveDate (the other date, or null), description as printed, a SIGNED amount, runningBalance (the printed balance after the line, or null), page (1-based), sequence (0-based print order within the section), category (the issuer\'s own hint, or null).',
   '',
@@ -91,9 +92,22 @@ export function tools() {
   ];
 }
 
+/**
+ * The default currency the caller states, as one sentence of the first turn — or none when the
+ * caller names none. The library names no country's currency; the app does (source.defaultCurrency).
+ */
+export function currencyLine(defaultCurrency) {
+  if (defaultCurrency == null) return null;
+  if (typeof defaultCurrency !== 'string' || !/^[A-Z]{3}$/.test(defaultCurrency)) {
+    throw new TypeError('documentMessage: source.defaultCurrency must be a three-letter ISO code ("CAD")');
+  }
+  return `Default currency: ${defaultCurrency}. If this document does not name its currency, the Statement's currency is ${defaultCurrency}.`;
+}
+
 /** The first user turn: the document, in one of two forms, plus the ask. */
 export function documentMessage(source) {
   const blocks = [];
+  const currency = currencyLine(source.defaultCurrency);
   if (Array.isArray(source.pages) && source.pages.length > 0) {
     const text = source.pages
       .map((rows, i) => `=== page ${i + 1} ===\n${(rows || []).join('\n')}`)
@@ -106,6 +120,7 @@ export function documentMessage(source) {
   } else {
     throw new TypeError('documentMessage: source needs pages[] (text rows) or pdf { base64 }');
   }
+  if (currency) blocks.push({ type: 'text', text: currency });
   return { role: 'user', content: blocks };
 }
 

@@ -27,7 +27,40 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   runLayoutAgent, RUN_OUTCOME, FAILURE, SYSTEM_PROMPT, TOOL_NAMES, verifyProposal, estimateRun, ESTIMATE_ASSUMPTIONS,
+  documentMessage, currencyLine,
 } from '../src/index.js';
+
+// v0.6.0 (PCC S291, R-755): a document that prints only "$" names no currency — the agent read a
+// Canadian mortgage schedule as USD. The caller states its default; the library names no country's.
+describe('the default currency', () => {
+  const textSource = { fileName: 'x.pdf', pages: [['Date  Amount', 'Nov 15  $794.95']] };
+  const pdfSource = { fileName: 'x.pdf', pdf: { base64: 'AAAA' }, pageCount: 1 };
+  const texts = (m) => m.content.filter((b) => b.type === 'text').map((b) => b.text);
+
+  test('the system prompt says a "$" alone names no currency and never to infer one', () => {
+    assert.match(SYSTEM_PROMPT, /A "\$" sign alone names no currency/);
+    assert.match(SYSTEM_PROMPT, /default currency the request states/);
+    assert.match(SYSTEM_PROMPT, /Never infer a currency/);
+  });
+
+  test('a stated default travels in the first turn, for text and for page documents', () => {
+    for (const src of [textSource, pdfSource]) {
+      const m = documentMessage({ ...src, defaultCurrency: 'CAD' });
+      assert.ok(texts(m).includes('Default currency: CAD. If this document does not name its currency, the Statement\'s currency is CAD.'));
+    }
+  });
+
+  test('no default stated → no currency sentence (unchanged for callers that state none)', () => {
+    assert.equal(texts(documentMessage(textSource)).some((t) => /Default currency/.test(t)), false);
+    assert.equal(currencyLine(undefined), null);
+  });
+
+  test('a default that is not a three-letter ISO code is refused', () => {
+    for (const bad of ['cad', 'Canadian', 'CA', 12]) {
+      assert.throws(() => documentMessage({ ...textSource, defaultCurrency: bad }), /three-letter ISO code/);
+    }
+  });
+});
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
 

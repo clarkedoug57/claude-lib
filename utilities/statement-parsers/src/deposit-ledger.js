@@ -107,6 +107,9 @@ export function readDepositLedger(pages, spec) {
       if (spec.wrap === 'after') {
         if (dated) throw new ParseError(`${layout}: ${where}: a dated line with no figure: "${r.row.trim()}"`, r);
         const last = group[group.length - 1] || entries[entries.length - 1];
+        // Review (S388): a wrapped line with no line above it is a layout this reader does not know — refused,
+        // never dropped, so a revision that moves a description line is seen.
+        if (!last && head) throw new ParseError(`${layout}: ${where}: a description line with no transaction above it: "${r.row.trim()}"`, r);
         if (last && head) last.description = collapse(`${last.description} ${head}`);
       } else {
         if (dated) { pendingDate = dated.iso; pending = []; }

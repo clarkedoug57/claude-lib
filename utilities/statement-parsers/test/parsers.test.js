@@ -201,6 +201,16 @@ describe('the sign rule for lines that share one printed balance', () => {
   });
 });
 
+describe('a wrapped description line with nothing above it (review, S388)', () => {
+  test('is refused, naming the row — never dropped', () => {
+    const spec = specs.find((s) => s.fixture.provenance.parser === 'cibc-chequing');
+    const pages = JSON.parse(JSON.stringify(spec.fixture.raw.pages));
+    const i = pages[0].indexOf('Nov 1  Opening balance  $2,150.00');
+    pages[0].splice(i + 1, 0, 'A MERCHANT LINE WITH NO TRANSACTION');
+    assert.throws(() => PARSERS['cibc-chequing'].parse(pages), (e) => e instanceof ParseError && /page 1 row \d+: a description line with no transaction above it/.test(e.message));
+  });
+});
+
 describe('the French-Canadian figure (Desjardins)', () => {
   test('one space between groups of three is one figure; the two-space cell gap still separates two', () => {
     assert.equal(parseMoney('135 138.90'), 135138.9);

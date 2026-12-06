@@ -1,0 +1,113 @@
+{
+  "formatVersion": 1,
+  "kind": "statement",
+  "id": "laurentian-bank/chequing",
+  "statement": {
+    "issuer": "Laurentian Bank",
+    "documentType": "chequing",
+    "currency": "CAD",
+    "period": {
+      "start": "2026-10-31",
+      "end": "2026-11-30"
+    },
+    "sections": [
+      {
+        "identity": {
+          "accountNumber": "····2862 01",
+          "holders": [
+            "HOLDER-1"
+          ],
+          "label": "CHEQUING ACCOUNT"
+        },
+        "period": {
+          "start": "2026-10-31",
+          "end": "2026-11-30"
+        },
+        "opening": {
+          "balance": 250,
+          "printed": true
+        },
+        "closing": {
+          "balance": 925.55,
+          "printed": true
+        },
+        "items": [
+          {
+            "date": "2026-11-03",
+            "effectiveDate": null,
+            "description": "PAYROLL DEPOSIT",
+            "amount": 800,
+            "runningBalance": null,
+            "page": 1,
+            "sequence": 0,
+            "category": null
+          },
+          {
+            "date": "2026-11-10",
+            "effectiveDate": null,
+            "description": "BILL PAYMENT HYDRO",
+            "amount": -120.45,
+            "runningBalance": null,
+            "page": 1,
+            "sequence": 1,
+            "category": null
+          },
+          {
+            "date": "2026-11-30",
+            "effectiveDate": null,
+            "description": "Banking plan fee",
+            "amount": -4,
+            "runningBalance": 925.55,
+            "page": 1,
+            "sequence": 2,
+            "category": null
+          }
+        ],
+        "positions": null
+      }
+    ],
+    "ignored": [
+      {
+        "page": 1,
+        "text": "TOTAL  TRANSACTIONS  :  924.45",
+        "reason": "Period total, not a transaction"
+      }
+    ]
+  },
+  "raw": {
+    "pages": [
+      [
+        "ACCOUNT",
+        "1360,  BOUL.  RENE-LEVESQUE  O.,  BUR.  600  STATEMENT",
+        "MONTREAL,  QC  H3G  0E5  ····0386",
+        "HOLDER-1  391",
+        "REDACTED  1",
+        "REDACTED",
+        "CHEQUING  ACCOUNT",
+        "_PERIOD_____________________________________BRANCH___________________ACCOUNT  NUMBER_  _",
+        "FROM  OCTOBER  31,  2026  TO  NOVEMBER  30,  2026  391  ····2862  01",
+        "_DATE___DESCRIPTION__________________________________WITHDRAWALS____DEPOSITS____BALANCE  $_  _",
+        "!  BALANCE  -  PREVIOUS  STATEMENT  250.00  !",
+        "NOV  3  PAYROLL  DEPOSIT  800.00",
+        "NOV  10  BILL  PAYMENT  HYDRO  120.45",
+        "%(  %(  %(  %(",
+        "NOV  30  Banking  plan  fee  4.00",
+        "NOV  30  NEW  BALANCE  925.55",
+        "!!!!!!!!  !",
+        "TOTAL  TRANSACTIONS  :  924.45",
+        "391  :  199  BAY  STREET  BUREAU  600,  TORONTO,  ONTARIO,  M5L  0A2",
+        "PAGE:  1  OF  1"
+      ]
+    ]
+  },
+  "notes": "Written by hand for R-1081 stage 4 (PCC S388): the layout copies a published sample of this bank; every holder, number, merchant and amount is made up. The Statement is the parser output from these rows.",
+  "provenance": {
+    "stagedAt": "2026-12-05T00:00:00.000Z",
+    "sourceHash": null,
+    "pageCount": 1,
+    "hasTextLayer": true,
+    "parser": "laurentian-chequing",
+    "stagedBy": "R-1081",
+    "synthetic": true
+  }
+}

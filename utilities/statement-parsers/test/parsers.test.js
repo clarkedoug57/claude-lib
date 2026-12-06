@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PARSERS, PARSER_IDS, createParserRegistry, parseDocument, ParseError } from '../src/index.js';
-import { yearFor, monthDayToIso, parseMoney, parseLongDate } from '../src/common.js';
+import { yearFor, monthDayToIso, parseMoney, parseLongDate, moneyTokens, signsForDelta, MAX_SIGN_GROUP } from '../src/common.js';
 import { detect, DETECT_OUTCOME } from '../../statement-detect/src/index.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -162,6 +162,56 @@ describe('the Simplii card credit forms (no corpus month carries a payment — s
       assert.equal(s.sections[0].opening.balance, 50);
       assert.equal(s.sections[0].closing.balance, 1.3);
     }
+  });
+});
+
+// v0.7.0 (PCC S388, R-1081 stage 4): the deposit-account ledger's rules that one fixture month
+// cannot show on its own.
+describe('the sign rule for lines that share one printed balance', () => {
+  const opts = { layout: 'test', where: 'group' };
+  test('the one assignment that makes the change is returned, in order', () => {
+    assert.deepEqual(signsForDelta([40, 60], 100, opts), [40, 60]);
+    assert.deepEqual(signsForDelta([200, 38.78, 4], -242.78, opts), [-200, -38.78, -4]);
+    assert.deepEqual(signsForDelta([2100, 300], 1800, opts), [2100, -300]);
+  });
+  test('no assignment is a refusal', () => {
+    assert.throws(() => signsForDelta([10.15], -10.24, opts), (e) => e instanceof ParseError && /no signs/.test(e.message));
+  });
+  test('two assignments are a refusal — never a guess', () => {
+    assert.throws(() => signsForDelta([50, 50], 0, opts), (e) => e instanceof ParseError && /more than one set of signs/.test(e.message));
+  });
+  test(`more than ${MAX_SIGN_GROUP} lines on one balance is a refusal`, () => {
+    assert.throws(() => signsForDelta(Array(MAX_SIGN_GROUP + 1).fill(1), MAX_SIGN_GROUP + 1, opts), /cannot be proven/);
+  });
+  test('RBC: a run whose signs two assignments fit refuses the statement and names the row', () => {
+    const spec = specs.find((s) => s.fixture.provenance.parser === 'rbc-chequing');
+    const pages = JSON.parse(JSON.stringify(spec.fixture.raw.pages));
+    // 40 and 60 on Oct 24 become 50 and 50 with no change: +50 −50 and −50 +50 both fit.
+    const i = pages[0].indexOf('24 Oct  e-Transfer - Autodeposit  40.00');
+    pages[0][i] = '24 Oct  e-Transfer - Autodeposit  50.00';
+    pages[0][i + 1] = 'e-Transfer - Autodeposit  50.00  1,500.00';
+    assert.throws(() => PARSERS['rbc-chequing'].parse(pages), (e) => e instanceof ParseError && /page 1 row \d+: more than one set of signs/.test(e.message));
+  });
+  test('a printed amount that disagrees with its balance change is refused (an edited statement)', () => {
+    const spec = specs.find((s) => s.fixture.provenance.parser === 'scotiabank-chequing');
+    const pages = JSON.parse(JSON.stringify(spec.fixture.raw.pages));
+    const i = pages[0].findIndex((r) => r.includes('purchase  15.00  4,185.00'));
+    pages[0][i] = pages[0][i].replace('15.00', '15.09');
+    assert.throws(() => PARSERS['scotiabank-chequing'].parse(pages), /no signs for 15\.09 give the balance change -15/);
+  });
+});
+
+describe('the French-Canadian figure (Desjardins)', () => {
+  test('one space between groups of three is one figure; the two-space cell gap still separates two', () => {
+    assert.equal(parseMoney('135 138.90'), 135138.9);
+    assert.equal(parseMoney('6 995.09'), 6995.09);
+    assert.deepEqual(moneyTokens('NOV 2  Payroll  6 995.09  15 138.90').map((t) => t.value), [6995.09, 15138.9]);
+    assert.deepEqual(moneyTokens('RETAIL PURCHASE  12  100.00').map((t) => t.value), [100]);
+  });
+  test("the member's other accounts on the statement are listed as ignored, with their reason", () => {
+    const spec = specs.find((s) => s.fixture.provenance.parser === 'desjardins-chequing');
+    const reasons = spec.fixture.statement.ignored.filter((r) => /another of the member's accounts/i.test(r.reason));
+    assert.ok(reasons.some((r) => /Automatic payment/.test(r.text)), JSON.stringify(spec.fixture.statement.ignored));
   });
 });
 

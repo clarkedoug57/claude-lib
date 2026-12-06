@@ -1,10 +1,11 @@
 /**
- * @claude-lib/statement-parsers — six deterministic parsers, one per layout.
+ * @claude-lib/statement-parsers — eleven deterministic parsers, one per layout
+ * (six since v0.4.0; five deposit-account layouts added in v0.7.0).
  *
  *   PARSERS                       { [id]: { id, fingerprint, parse } } — frozen
- *   PARSER_IDS                    the six ids
+ *   PARSER_IDS                    every id
  *   registerParsers(registry)     register every fingerprint on a statement-detect registry
- *   createParserRegistry()        a fresh registry carrying the six
+ *   createParserRegistry()        a fresh registry carrying them all
  *   parseDocument(pages, opts?)   detect, then parse: { detection, statement } — statement is
  *                                 null unless detection is a match; a parser refusal propagates
  *   ParseError                    what a parser throws when it refuses
@@ -28,10 +29,19 @@ import * as simpliiCreditCard from './simplii-credit-card.js';
 import * as pcCreditCard from './pc-credit-card.js';
 import * as tdLineOfCredit from './td-line-of-credit.js';
 import * as tdCreditCard from './td-credit-card.js';
+// v0.7.0 (R-1081 stage 4, PCC S388): five deposit-account layouts on one ledger reader.
+import * as cibcChequing from './cibc-chequing.js';
+import * as rbcChequing from './rbc-chequing.js';
+import * as scotiabankChequing from './scotiabank-chequing.js';
+import * as desjardinsChequing from './desjardins-chequing.js';
+import * as laurentianChequing from './laurentian-chequing.js';
 
 export { ParseError } from './common.js';
 
-const MODULES = [simpliiChequing, simpliiLineOfCredit, simpliiCreditCard, pcCreditCard, tdLineOfCredit, tdCreditCard];
+const MODULES = [
+  simpliiChequing, simpliiLineOfCredit, simpliiCreditCard, pcCreditCard, tdLineOfCredit, tdCreditCard,
+  cibcChequing, rbcChequing, scotiabankChequing, desjardinsChequing, laurentianChequing,
+];
 
 export const PARSERS = Object.freeze(Object.fromEntries(
   MODULES.map((m) => [m.ID, Object.freeze({ id: m.ID, fingerprint: m.FINGERPRINT, parse: m.parse })]),

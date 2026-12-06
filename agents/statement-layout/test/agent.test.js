@@ -27,8 +27,22 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   runLayoutAgent, RUN_OUTCOME, FAILURE, SYSTEM_PROMPT, TOOL_NAMES, verifyProposal, estimateRun, ESTIMATE_ASSUMPTIONS,
-  documentMessage, currencyLine,
+  documentMessage, currencyLine, moneyValues,
 } from '../src/index.js';
+
+// v0.7.0 (PCC S388, R-1081 stage 4): Desjardins prints "135 138.90". The verifier read it as
+// 138.90, so every line of such a statement looked uncovered. One space between groups of three is
+// a thousands separator; the extractor's two-space cell gap still separates two figures.
+describe('the French-Canadian figure', () => {
+  test('one space between groups of three is one figure', () => {
+    assert.deepEqual(moneyValues('MAY 2 WMT  Payroll Deposit  6 995.09  135 138.90'), [6995.09, 135138.9]);
+    assert.deepEqual(moneyValues('Balance forward  3 950.57-'), [3950.57]);
+  });
+  test('the two-space cell gap still separates figures, and the comma form is unchanged', () => {
+    assert.deepEqual(moneyValues('RETAIL PURCHASE  12  100.00  3,093.51'), [100, 3093.51]);
+    assert.deepEqual(moneyValues('e-Transfer  1,250.00  2,504.68'), [1250, 2504.68]);
+  });
+});
 
 // v0.6.0 (PCC S291, R-755): a document that prints only "$" names no currency — the agent read a
 // Canadian mortgage schedule as USD. The caller states its default; the library names no country's.

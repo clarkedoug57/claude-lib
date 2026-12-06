@@ -1,0 +1,181 @@
+{
+  "formatVersion": 1,
+  "kind": "statement",
+  "id": "cibc/chequing",
+  "statement": {
+    "issuer": "CIBC",
+    "documentType": "chequing",
+    "currency": "CAD",
+    "period": {
+      "start": "2026-11-01",
+      "end": "2026-11-30"
+    },
+    "sections": [
+      {
+        "identity": {
+          "accountNumber": "····4567",
+          "holders": [
+            "HOLDER-1"
+          ],
+          "label": null
+        },
+        "period": {
+          "start": "2026-11-01",
+          "end": "2026-11-30"
+        },
+        "opening": {
+          "balance": 2150,
+          "printed": true
+        },
+        "closing": {
+          "balance": 3064.5,
+          "printed": true
+        },
+        "items": [
+          {
+            "date": "2026-11-02",
+            "effectiveDate": null,
+            "description": "RETAIL PURCHASE GROCERY STORE #12",
+            "amount": -42.15,
+            "runningBalance": 2107.85,
+            "page": 1,
+            "sequence": 0,
+            "category": null
+          },
+          {
+            "date": "2026-11-02",
+            "effectiveDate": null,
+            "description": "RETAIL PURCHASE COFFEE SHOP",
+            "amount": -8.4,
+            "runningBalance": 2099.45,
+            "page": 1,
+            "sequence": 1,
+            "category": null
+          },
+          {
+            "date": "2026-11-05",
+            "effectiveDate": null,
+            "description": "DEPOSIT PAYROLL",
+            "amount": 1250,
+            "runningBalance": 3349.45,
+            "page": 1,
+            "sequence": 2,
+            "category": null
+          },
+          {
+            "date": "2026-11-12",
+            "effectiveDate": null,
+            "description": "INTERNET BILL PAY HYDRO",
+            "amount": -180,
+            "runningBalance": 3169.45,
+            "page": 2,
+            "sequence": 3,
+            "category": null
+          },
+          {
+            "date": "2026-11-20",
+            "effectiveDate": null,
+            "description": "INSTANT TELLER WITHDRAWAL",
+            "amount": -100,
+            "runningBalance": 3069.45,
+            "page": 2,
+            "sequence": 4,
+            "category": null
+          },
+          {
+            "date": "2026-11-30",
+            "effectiveDate": null,
+            "description": "SERVICE CHARGE",
+            "amount": -4.95,
+            "runningBalance": 3064.5,
+            "page": 2,
+            "sequence": 5,
+            "category": null
+          }
+        ],
+        "positions": null
+      }
+    ],
+    "ignored": [
+      {
+        "page": 1,
+        "text": "Opening balance on Nov 1, 2026  $2,150.00  1 800 465 CIBC (2422)",
+        "reason": "Account summary: opening / closing balance, carried as the section anchors"
+      },
+      {
+        "page": 1,
+        "text": "Withdrawals  -  335.50",
+        "reason": "Account summary: period totals, not a transaction"
+      },
+      {
+        "page": 1,
+        "text": "Deposits  +  1,250.00",
+        "reason": "Account summary: period totals, not a transaction"
+      },
+      {
+        "page": 1,
+        "text": "Closing balance on Nov 30, 2026  =  $3,064.50",
+        "reason": "Account summary: opening / closing balance, carried as the section anchors"
+      },
+      {
+        "page": 2,
+        "text": "Nov 5  Balance forward  $3,349.45",
+        "reason": "Balance carried forward from the previous page, checked against the running balance; not a transaction"
+      }
+    ]
+  },
+  "raw": {
+    "pages": [
+      [
+        "CIBC Account Statement",
+        "HOLDER-1  For Nov 1 to Nov 30, 2026",
+        "Account number",
+        "····4567",
+        "The names shown are based on our current records.",
+        "Branch transit number",
+        "REDACTED",
+        "Account summary  Contact information",
+        "Opening balance on Nov 1, 2026  $2,150.00  1 800 465 CIBC (2422)",
+        "Withdrawals  -  335.50",
+        "Deposits  +  1,250.00",
+        "Closing balance on Nov 30, 2026  =  $3,064.50",
+        "Transaction details",
+        "Date  Description  Withdrawals ($)  Deposits ($)  Balance ($)",
+        "Nov 1  Opening balance  $2,150.00",
+        "Nov 2  RETAIL PURCHASE  42.15  2,107.85",
+        "GROCERY STORE #12",
+        "RETAIL PURCHASE  8.40  2,099.45",
+        "COFFEE SHOP",
+        "Nov 5  DEPOSIT  1,250.00  3,349.45",
+        "PAYROLL",
+        "(continued on next page)",
+        "PER-2016/04  Page 1 of 2"
+      ],
+      [
+        "Nov 1 to Nov 30, 2026",
+        "CIBC Account Statement",
+        "Account number:  ····4567",
+        "Transaction details (continued)",
+        "Date  Description  Withdrawals ($)  Deposits ($)  Balance ($)",
+        "Nov 5  Balance forward  $3,349.45",
+        "Nov 12  INTERNET BILL PAY  180.00  3,169.45",
+        "HYDRO",
+        "Nov 20  INSTANT TELLER WITHDRAWAL  100.00  3,069.45",
+        "Nov 30  SERVICE CHARGE  4.95  3,064.50",
+        "Closing balance  $3,064.50",
+        "Important: This statement will be considered correct if you do not report errors.",
+        "PER-2016/04  Page 2 of 2"
+      ]
+    ]
+  },
+  "notes": "Written by hand for R-1081 stage 4 (PCC S388): the layout copies a published sample of this bank; every holder, number, merchant and amount is made up. The Statement is the parser output from these rows.",
+  "provenance": {
+    "stagedAt": "2026-12-05T00:00:00.000Z",
+    "sourceHash": null,
+    "pageCount": 2,
+    "hasTextLayer": true,
+    "parser": "cibc-chequing",
+    "stagedBy": "R-1081",
+    "synthetic": true
+  }
+}

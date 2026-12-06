@@ -1,0 +1,198 @@
+{
+  "formatVersion": 1,
+  "kind": "statement",
+  "id": "scotiabank/chequing",
+  "statement": {
+    "issuer": "Scotiabank",
+    "documentType": "chequing",
+    "currency": "CAD",
+    "period": {
+      "start": "2026-11-03",
+      "end": "2026-12-02"
+    },
+    "sections": [
+      {
+        "identity": {
+          "accountNumber": "····3549 ····2637 29",
+          "holders": [
+            "HOLDER-1"
+          ],
+          "label": "Basic Banking Plan"
+        },
+        "period": {
+          "start": "2026-11-03",
+          "end": "2026-12-02"
+        },
+        "opening": {
+          "balance": 4200,
+          "printed": true
+        },
+        "closing": {
+          "balance": 3911.9,
+          "printed": true
+        },
+        "items": [
+          {
+            "date": "2026-11-03",
+            "effectiveDate": null,
+            "description": "Point of sale purchase Fpos Farm Market Toronto ONCA",
+            "amount": -15,
+            "runningBalance": 4185,
+            "page": 1,
+            "sequence": 0,
+            "category": null
+          },
+          {
+            "date": "2026-11-05",
+            "effectiveDate": null,
+            "description": "ABM withdrawal Yorkdale S.C. #2 Toronto ON",
+            "amount": -400,
+            "runningBalance": 3785,
+            "page": 1,
+            "sequence": 1,
+            "category": null
+          },
+          {
+            "date": "2026-11-07",
+            "effectiveDate": null,
+            "description": "Point of sale purchase Fpos College Bldg Toronto ONCD",
+            "amount": -11.16,
+            "runningBalance": 3773.84,
+            "page": 1,
+            "sequence": 2,
+            "category": null
+          },
+          {
+            "date": "2026-11-14",
+            "effectiveDate": null,
+            "description": "Deposit MB-Email Money Trf",
+            "amount": 1017,
+            "runningBalance": 4790.84,
+            "page": 2,
+            "sequence": 3,
+            "category": null
+          },
+          {
+            "date": "2026-11-21",
+            "effectiveDate": null,
+            "description": "Point of sale purchase Opos Streaming Service ca",
+            "amount": -12.99,
+            "runningBalance": 4777.85,
+            "page": 2,
+            "sequence": 4,
+            "category": null
+          },
+          {
+            "date": "2026-11-28",
+            "effectiveDate": null,
+            "description": "PC Transfer to Credit Card",
+            "amount": -850,
+            "runningBalance": 3927.85,
+            "page": 2,
+            "sequence": 5,
+            "category": null
+          },
+          {
+            "date": "2026-12-02",
+            "effectiveDate": null,
+            "description": "Service charge Monthly Fees",
+            "amount": -15.95,
+            "runningBalance": 3911.9,
+            "page": 2,
+            "sequence": 6,
+            "category": null
+          }
+        ],
+        "positions": null
+      }
+    ],
+    "ignored": [
+      {
+        "page": 1,
+        "text": "Opening Balance on November 3, 2026  $4,200.00",
+        "reason": "Account summary: opening / closing balance, carried as the section anchors"
+      },
+      {
+        "page": 1,
+        "text": "Minus  total  withdrawals  $1,305.10",
+        "reason": "Account summary: period totals, not a transaction"
+      },
+      {
+        "page": 1,
+        "text": "Plus total deposits  $1,017.00",
+        "reason": "Account summary: period totals, not a transaction"
+      },
+      {
+        "page": 1,
+        "text": "Closing Balance on December 2, 2026  $3,911.90",
+        "reason": "Account summary: opening / closing balance, carried as the section anchors"
+      }
+    ]
+  },
+  "raw": {
+    "pages": [
+      [
+        "----",
+        "|",
+        "40 KING ST WEST, 1ST MEZZANINE SOUTH",
+        "TORONTO  ONTARIO  M5W  2X6",
+        "SBSAV····6000_····1940_005  E  D  ····3549  ····1731",
+        "HOLDER-1",
+        "REDACTED  Your account number:",
+        "REDACTED  ····3549 ····2637 29",
+        "Questions?",
+        "Call 1 800 4-SCOTIA",
+        "www.scotiabank.com",
+        "Your Basic Banking Plan account summary",
+        "Opening Balance on November 3, 2026  $4,200.00",
+        "Minus  total  withdrawals  $1,305.10",
+        "Plus total deposits  $1,017.00",
+        "Closing Balance on December 2, 2026  $3,911.90",
+        "Here's what happened in your account this statement period",
+        "Amounts  Amounts",
+        "*2240*  Date  Transactions  withdrawn ($)  deposited ($)  Balance ($)",
+        "Nov 3 Opening Balance  4,200.00",
+        "Nov  3  Point  of  sale  purchase  15.00  4,185.00",
+        "Fpos Farm Market Toronto ONCA",
+        "- ····1735 HRI - - 02 - 02 -",
+        "Nov  5  ABM  withdrawal  400.00  3,785.00",
+        "Yorkdale S.C. #2 Toronto ON",
+        "SBSAV····6000_····1940_005  Nov  7  Point  of  sale  purchase  11.16  3,773.84",
+        "Fpos College Bldg Toronto ONCD",
+        "continued on next page",
+        "Page 1 of 2"
+      ],
+      [
+        "----",
+        "|",
+        "HOLDER-1",
+        "Your Basic Banking Plan account",
+        "November  03  2026  to  December  02,  2026  ····3549 ····2637 29",
+        "Here's what happened in your account (continued)",
+        "Amounts  Amounts",
+        "Date  Transactions  withdrawn ($)  deposited ($)  Balance ($)",
+        "Nov  14  Deposit  1,017.00  4,790.84",
+        "MB-Email Money Trf",
+        "Nov  21  Point  of  sale  purchase  12.99  4,777.85",
+        "-  Opos Streaming Service ca",
+        "Nov  28  PC  Transfer  to  850.00  3,927.85",
+        "Credit Card",
+        "Dec  2  Service  charge  15.95  3,911.90",
+        "Monthly Fees",
+        "Dec 2 Closing Balance  $3,911.90",
+        "*2130*",
+        "Page 2 of 2"
+      ]
+    ]
+  },
+  "notes": "Written by hand for R-1081 stage 4 (PCC S388): the layout copies a published sample of this bank; every holder, number, merchant and amount is made up. The Statement is the parser output from these rows.",
+  "provenance": {
+    "stagedAt": "2026-12-05T00:00:00.000Z",
+    "sourceHash": null,
+    "pageCount": 2,
+    "hasTextLayer": true,
+    "parser": "scotiabank-chequing",
+    "stagedBy": "R-1081",
+    "synthetic": true
+  }
+}

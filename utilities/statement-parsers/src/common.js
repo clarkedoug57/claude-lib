@@ -72,17 +72,20 @@ export function hasDateToken(row) {
 }
 
 /**
- * A printed money figure, every form the six layouts use:
+ * A printed money figure, every form the layouts use:
  *   1,234.56   $1,234.56   -$1,234.56   −$1,234.56   1,234.56-   $1.49 CR   1.49CR
+ *   135 138.90 (v0.7.0: the French-Canadian form — ONE space between groups of
+ *   three, as Desjardins prints; the extractor puts two or more spaces between
+ *   cells, so a single space is inside a figure)
  * Returns { value, raw } with the SIGN applied (a trailing minus or CR is a
  * credit), or null when the token is not money.
  */
-const MONEY_TOKEN = /(?<![\d.])(-|−)?\$?\s?(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})(?:\s?(-|CR))?(?![\d])/g;
+const MONEY_TOKEN = /(?<![\d.])(-|−)?\$?\s?(\d{1,3}(?: \d{3})+\.\d{2}|\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})(?:\s?(-|CR))?(?![\d])/g;
 
 export function moneyTokens(row) {
   const out = [];
   for (const m of String(row ?? '').matchAll(MONEY_TOKEN)) {
-    const magnitude = Number(m[2].replace(/,/g, ''));
+    const magnitude = Number(m[2].replace(/[, ]/g, ''));
     if (!Number.isFinite(magnitude)) continue;
     const negative = Boolean(m[1]) || Boolean(m[3]);
     out.push({ value: round2(negative ? -magnitude : magnitude), raw: m[0], index: m.index });
@@ -99,6 +102,38 @@ export function parseMoney(token) {
   const stripped = t.replace(/[\s$,]/g, '').replace(/^[-−]/, '').replace(/(-|CR)$/, '');
   if (!/^\d+\.\d{2}$/.test(stripped)) return null;
   return found[0].value;
+}
+
+/**
+ * v0.7.0 — the sign of each line in a group whose balance is printed once, after
+ * the group (RBC prints the balance at the end of a day or a run of lines). The
+ * extractor cannot say which column a figure stood in, so the sign comes from
+ * arithmetic alone: the ONE assignment of + and − to the magnitudes whose sum is
+ * the balance change. None, or more than one, is a refusal — never a guess. A
+ * group of one is the Simplii rule (the delta itself). Integer cents throughout.
+ * @param {number[]} magnitudes  each line's printed figure, unsigned
+ * @param {number} delta         balance after the group − balance before it
+ * @returns {number[]}           the signed amounts, in order
+ */
+export const MAX_SIGN_GROUP = 18;
+export function signsForDelta(magnitudes, delta, { layout, where }) {
+  const c = magnitudes.map((m) => Math.round(Math.abs(m) * 100));
+  const target = Math.round(delta * 100);
+  if (c.length === 0) throw new ParseError(`${layout}: ${where}: a balance with no lines before it`);
+  if (c.length > MAX_SIGN_GROUP) throw new ParseError(`${layout}: ${where}: ${c.length} lines share one printed balance (more than ${MAX_SIGN_GROUP}); their signs cannot be proven`, { where });
+  const solutions = [];
+  const n = c.length;
+  for (let mask = 0; mask < 2 ** n; mask++) {
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += (mask >> i) & 1 ? c[i] : -c[i];
+    if (sum === target) {
+      solutions.push(mask);
+      if (solutions.length > 1) break;
+    }
+  }
+  if (solutions.length === 0) throw new ParseError(`${layout}: ${where}: no signs for ${magnitudes.join(', ')} give the balance change ${round2(delta)}`, { where, magnitudes, delta });
+  if (solutions.length > 1) throw new ParseError(`${layout}: ${where}: more than one set of signs for ${magnitudes.join(', ')} gives the balance change ${round2(delta)} — refused, never guessed`, { where, magnitudes, delta });
+  return c.map((v, i) => ((solutions[0] >> i) & 1 ? v : -v) / 100);
 }
 
 // ── dates ───────────────────────────────────────────────────────────────────

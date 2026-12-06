@@ -1,0 +1,229 @@
+{
+  "formatVersion": 1,
+  "kind": "statement",
+  "id": "rbc-royal-bank/chequing",
+  "statement": {
+    "issuer": "RBC Royal Bank",
+    "documentType": "chequing",
+    "currency": "CAD",
+    "period": {
+      "start": "2026-10-22",
+      "end": "2026-11-21"
+    },
+    "sections": [
+      {
+        "identity": {
+          "accountNumber": "····9984",
+          "holders": [
+            "HOLDER-1"
+          ],
+          "label": null
+        },
+        "period": {
+          "start": "2026-10-22",
+          "end": "2026-11-21"
+        },
+        "opening": {
+          "balance": 1500,
+          "printed": true
+        },
+        "closing": {
+          "balance": 1898.19,
+          "printed": true
+        },
+        "items": [
+          {
+            "date": "2026-10-24",
+            "effectiveDate": null,
+            "description": "e-Transfer - Autodeposit",
+            "amount": 40,
+            "runningBalance": null,
+            "page": 1,
+            "sequence": 0,
+            "category": null
+          },
+          {
+            "date": "2026-10-24",
+            "effectiveDate": null,
+            "description": "e-Transfer - Autodeposit",
+            "amount": 60,
+            "runningBalance": 1600,
+            "page": 1,
+            "sequence": 1,
+            "category": null
+          },
+          {
+            "date": "2026-10-25",
+            "effectiveDate": null,
+            "description": "ATM withdrawal - JA3338",
+            "amount": -200,
+            "runningBalance": null,
+            "page": 1,
+            "sequence": 2,
+            "category": null
+          },
+          {
+            "date": "2026-10-25",
+            "effectiveDate": null,
+            "description": "Contactless Interac purchase - 5236 GROCERY MART",
+            "amount": -38.78,
+            "runningBalance": null,
+            "page": 1,
+            "sequence": 3,
+            "category": null
+          },
+          {
+            "date": "2026-10-25",
+            "effectiveDate": null,
+            "description": "Monthly fee",
+            "amount": -4,
+            "runningBalance": 1357.22,
+            "page": 1,
+            "sequence": 4,
+            "category": null
+          },
+          {
+            "date": "2026-11-02",
+            "effectiveDate": null,
+            "description": "Payroll deposit ACME LTD",
+            "amount": 2100,
+            "runningBalance": null,
+            "page": 2,
+            "sequence": 5,
+            "category": null
+          },
+          {
+            "date": "2026-11-02",
+            "effectiveDate": null,
+            "description": "Online Banking payment - 1825 CARD PAYMENT",
+            "amount": -300,
+            "runningBalance": 3157.22,
+            "page": 2,
+            "sequence": 6,
+            "category": null
+          },
+          {
+            "date": "2026-11-09",
+            "effectiveDate": null,
+            "description": "Mortgage BANK MTGE CORP",
+            "amount": -1295.58,
+            "runningBalance": 1861.64,
+            "page": 2,
+            "sequence": 7,
+            "category": null
+          },
+          {
+            "date": "2026-11-09",
+            "effectiveDate": null,
+            "description": "Deposit interest",
+            "amount": 50,
+            "runningBalance": null,
+            "page": 2,
+            "sequence": 8,
+            "category": null
+          },
+          {
+            "date": "2026-11-09",
+            "effectiveDate": null,
+            "description": "Interac ABM fee credit",
+            "amount": 1.5,
+            "runningBalance": 1913.14,
+            "page": 2,
+            "sequence": 9,
+            "category": null
+          },
+          {
+            "date": "2026-11-21",
+            "effectiveDate": null,
+            "description": "Monthly fee",
+            "amount": -14.95,
+            "runningBalance": 1898.19,
+            "page": 2,
+            "sequence": 10,
+            "category": null
+          }
+        ],
+        "positions": null
+      }
+    ],
+    "ignored": [
+      {
+        "page": 1,
+        "text": "Your opening balance on October 22, 2026  $1,500.00",
+        "reason": "Account summary: opening / closing balance, carried as the section anchors"
+      },
+      {
+        "page": 1,
+        "text": "Total deposits into your account  + 2,251.50",
+        "reason": "Account summary: period totals, not a transaction"
+      },
+      {
+        "page": 1,
+        "text": "Total withdrawals from your account  - 1,853.31",
+        "reason": "Account summary: period totals, not a transaction"
+      },
+      {
+        "page": 1,
+        "text": "Your closing balance on November 21, 2026  = $1,898.19",
+        "reason": "Account summary: opening / closing balance, carried as the section anchors"
+      }
+    ]
+  },
+  "raw": {
+    "pages": [
+      [
+        "Royal Bank of Canada",
+        "Your RBC personal banking",
+        "account statement",
+        "From October 22, 2026 to November 21, 2026",
+        "HOLDER-1",
+        "Your account number:  ····9984",
+        "Summary of your account for this period",
+        "Your opening balance on October 22, 2026  $1,500.00",
+        "Total deposits into your account  + 2,251.50",
+        "Total withdrawals from your account  - 1,853.31",
+        "Your closing balance on November 21, 2026  = $1,898.19",
+        "Details of your account activity",
+        "Date  Description  Withdrawals ($)  Deposits ($)  Balance ($)",
+        "Opening Balance  1,500.00",
+        "24 Oct  e-Transfer - Autodeposit  40.00",
+        "e-Transfer - Autodeposit  60.00  1,600.00",
+        "25 Oct  ATM withdrawal - JA3338  200.00",
+        "Contactless Interac purchase - 5236",
+        "GROCERY MART  38.78",
+        "Monthly fee  4.00  1,357.22",
+        "RBPDA - - 00 - 2 - 9 - -",
+        "1 of 2"
+      ],
+      [
+        "Your RBC personal banking account statement",
+        "From October 22, 2026 to November 21, 2026",
+        "Details of your account activity - continued",
+        "1727  Date  Description  Withdrawals ($)  Deposits ($)  Balance ($)",
+        "2 Nov  Payroll deposit ACME LTD  2,100.00",
+        "Online Banking payment - 1825",
+        "CARD PAYMENT  300.00  3,157.22",
+        "*2A00*",
+        "1728",
+        "9 Nov  Mortgage BANK MTGE CORP  1,295.58  1,861.64",
+        "Deposit interest  50.00",
+        "Interac ABM fee credit  1.50  1,913.14  1729",
+        "21 Nov  Monthly fee  14.95  1,898.19",
+        "Closing Balance  $1,898.19",
+        "Please retain this statement for your records.",
+        "RBPDA - - 00 - 2 - 10 - -",
+        "2 of 2"
+      ]
+    ]
+  },
+  "notes": "Written by hand for R-1081 stage 4 (PCC S388): the layout copies a published sample of this bank; every holder, number, merchant and amount is made up. The Statement is the parser output from these rows.",
+  "provenance": {
+    "stagedAt": "2026-12-05T00:00:00.000Z",
+    "sourceHash": null,
+    "pageCount": 2,
+    "hasTextLayer": true,
+    "parser": "rbc-chequing",
+    "stagedBy": "R-1081",
+    "synthetic": true
+  }
+}

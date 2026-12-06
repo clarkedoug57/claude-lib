@@ -47,13 +47,16 @@ export const FAILURE = Object.freeze({
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MONTH_RE = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
 const DATE_TOKEN = new RegExp(`\\b(?:(?:${MONTH_RE})\\.?\\s+\\d{1,2}\\b|\\b\\d{1,2}\\s+(?:${MONTH_RE})\\b|\\b\\d{2}/\\d{2}(?:/\\d{2,4})?\\b|\\b\\d{4}-\\d{2}-\\d{2}\\b)`, 'i');
-const MONEY_TOKEN = /(?<![\d.])-?\$?\d{1,3}(?:,\d{3})*\.\d{2}(?:-|CR)?(?![\d])|(?<![\d.,])-?\$?\d+\.\d{2}(?:-|CR)?(?![\d])/g;
+// v0.7.0: the first form is the French-Canadian figure ("135 138.90" — one
+// space between groups of three, as Desjardins prints); the parsers' money rule
+// reads it the same way (statement-parsers common.js).
+const MONEY_TOKEN = /(?<![\d.,])-?\$?\d{1,3}(?: \d{3})+\.\d{2}(?:-|CR)?(?![\d])|(?<![\d.])-?\$?\d{1,3}(?:,\d{3})*\.\d{2}(?:-|CR)?(?![\d])|(?<![\d.,])-?\$?\d+\.\d{2}(?:-|CR)?(?![\d])/g;
 
 /** Every money magnitude on a row, as numbers rounded to cents. */
 export function moneyValues(row) {
   const out = [];
   for (const m of String(row).matchAll(MONEY_TOKEN)) {
-    const n = Number(m[0].replace(/[$,\-]|CR/g, ''));
+    const n = Number(m[0].replace(/[$,\-\s]|CR/g, ''));
     if (Number.isFinite(n)) out.push(Math.round(n * 100) / 100);
   }
   return out;

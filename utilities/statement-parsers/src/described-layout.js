@@ -46,10 +46,18 @@ export const MAX_PATTERN_CHARS = 300;
 const isStr = (v) => typeof v === 'string';
 const isStrArr = (v) => Array.isArray(v) && v.every(isStr);
 
+/**
+ * v0.8.1 (PCC S391 review): a group that repeats and holds a repeat — (a+)+, (\s*\S+)*, (x{1,3})+ — can
+ * backtrack without end on a long row, and a stored pattern runs in every family's browser. Refused.
+ */
+const NESTED_REPEAT = /\((?:[^()\\]|\\.)*(?:[+*]|\{\d+,?\d*\})(?:[^()\\]|\\.)*\)(?:[+*]|\{\d+,\d*\})/;
+export const nestedRepeat = (source) => NESTED_REPEAT.test(String(source));
+
 /** One stored pattern → a case-insensitive RegExp, or a ParseError naming where it is. */
 export function compilePattern(source, where) {
   if (!isStr(source) || source.length === 0) throw new ParseError(`description: ${where} is not a pattern`);
   if (source.length > MAX_PATTERN_CHARS) throw new ParseError(`description: ${where} is longer than ${MAX_PATTERN_CHARS} characters`);
+  if (nestedRepeat(source)) throw new ParseError(`description: ${where} repeats a group that itself repeats — it could run without end on a long row; write it without the nested repeat`);
   try {
     return new RegExp(source, 'i');
   } catch (e) {

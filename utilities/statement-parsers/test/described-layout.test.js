@@ -114,6 +114,18 @@ describe('reading with a stored description', () => {
   });
 });
 
+describe('v0.8.1: a stored pattern cannot run without end', () => {
+  test('a repeated group holding a repeat is refused, by name; ordinary groups are not', () => {
+    for (const bad of ['^(\\s*\\S+)+$', '(a+)*', '^(x{1,3})+y', '(?:\\d+,)*\\d+']) {
+      const v = validateDescription({ ...LOC_DESCRIPTION, table: { ...LOC_DESCRIPTION.table, noise: [bad] } });
+      assert.ok(v.errors.some((e) => /table\.noise\[0\] repeats a group that itself repeats/.test(e)), bad);
+    }
+    for (const ok of [LOC_DESCRIPTION.period.pattern, LOC_DESCRIPTION.dates.pattern, '^(Page|Continued) \\d+$', '(?:CR)?$']) {
+      assert.equal(validateDescription({ ...LOC_DESCRIPTION, table: { ...LOC_DESCRIPTION.table, noise: [ok] } }).ok, true, ok);
+    }
+  });
+});
+
 describe('a description is shared, so it holds nothing of one person', () => {
   test('a clean description has no leaks; its escapes (\\d{4}) are not digits', () => {
     assert.deepEqual(descriptionLeaks(LOC_DESCRIPTION, { sections: [{ identity: { accountNumber: '12344321', holders: ['JANE EXAMPLE'] } }] }), []);

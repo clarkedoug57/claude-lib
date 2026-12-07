@@ -37,6 +37,11 @@ import * as desjardinsChequing from './desjardins-chequing.js';
 import * as laurentianChequing from './laurentian-chequing.js';
 
 export { ParseError } from './common.js';
+// v0.8.0 (PCC R-1116): a layout kept as data — one reader follows any stored description.
+export {
+  parseWithDescription, validateDescription, descriptionLeaks, describedFingerprint, printedConvention, withConvention,
+  compilePattern, mustMatcher, DESCRIPTION_VERSION, SIGN_MODES, WRAP_MODES, DESCRIBED_DOCUMENT_TYPES, MAX_PATTERN_CHARS,
+} from './described-layout.js';
 
 const MODULES = [
   simpliiChequing, simpliiLineOfCredit, simpliiCreditCard, pcCreditCard, tdLineOfCredit, tdCreditCard,

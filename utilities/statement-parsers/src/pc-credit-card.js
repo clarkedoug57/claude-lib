@@ -27,20 +27,39 @@
  *
  * Balance owed is positive; a payment is "-$5,963.51". Opening is "Previous
  * Balance", closing is "Statement balance", both in the Account summary.
+ *
+ * v0.8.2 (PCC R-1135, S395): THE DECEMBER 2026 REDESIGN. PC Financial reissued the
+ * statement ("We've updated your statement to make key information easier to
+ * find"), and the reader above refused it at detection — a paid reading of a
+ * card the library already knew. The same card, the same layout id, two prints:
+ *
+ *   Statement period:  Nov. 09 - Dec. 08, 2026          (no year on the start)
+ *   Trans. date  Post date  Description  Amount ($)
+ *   Dec. 03  Dec. 04  Payment CIBC  -$6,039.32          (month-name dates, no summary bleed)
+ *   NETLIFY SAN FRANCISCO CA USD                         (a foreign item: merchant above,
+ *   Nov. 20  Nov. 21  $12.86                              dated amount, then
+ *   9.10 1.413186813 USA                                  original amount, rate, country)
+ *   Calculating your balance … Previous balance $2,000.00   (AFTER the transactions)
+ *
+ * parse() reads either: the "dd/mm" column header says which. Each card holder's
+ * activity is headed by the holder and the masked card number; the holders are
+ * every name so printed.
  */
 
 import {
   ParseError, collapse, parseMoney, parseLongDate, yearFor, isoDate, walk, findRow,
-  rowKey, ignoredRows, finish, lineItem, HOLDER_LINE, required, round2,
+  rowKey, ignoredRows, finish, lineItem, HOLDER_LINE, required, round2, monthIndex, moneyTokens,
 } from './common.js';
 
 export const ID = 'pc-world-elite-mastercard';
 
+// v0.8.2: the redesign prints "PC ® World Elite Mastercard ®" and a "Trans. date  Post date" header
+// where the old print had "dd/mm" — one fingerprint takes both prints of the one card.
 export const FINGERPRINT = Object.freeze({
   id: ID,
-  version: 'text-layer 2026',
+  version: 'text-layer 2026 (both prints, v0.8.2)',
   label: "President's Choice Financial World Elite Mastercard statement",
-  must: Object.freeze([/PC\s+World\s+Elite\s+Mastercard/i, /Statement\s+period:/i, /dd\/mm/]),
+  must: Object.freeze([/PC\s*®?\s*World\s+Elite\s+Mastercard/i, /Statement\s+period:/i, /dd\/mm|Trans\.\s+date\s+Post\s+date/i]),
   mustNot: Object.freeze([]),
 });
 
@@ -85,7 +104,12 @@ function leadingUppercase(t) {
   return run;
 }
 
+/** Either print of the card: the "dd/mm" column header is the old print's alone. */
 export function parse(pages) {
+  return findRow(pages, /dd\/mm/) ? parseDdMm(pages) : parse2026(pages);
+}
+
+function parseDdMm(pages) {
   const layout = ID;
 
   const headRow = required(findRow(pages, /Statement balance:\s*(\S+)\s+Statement period:\s*(.+?)\s*-\s*(.+)$/i), layout, 'the statement header (balance and period)');
@@ -180,6 +204,128 @@ export function parse(pages) {
   }
 
   const ignored = ignoredRows(pages, { consumed, classify, layout });
+
+  return finish({
+    layout, issuer: "President's Choice Financial", documentType: 'credit-card', period,
+    sections: [{
+      identity: { accountNumber, holders, label: 'PC World Elite Mastercard' },
+      period: { ...period },
+      opening: { balance: round2(opening), printed: true },
+      closing: { balance: round2(closing), printed: true },
+      items,
+      positions: null,
+    }],
+    ignored,
+  });
+}
+
+// ── v0.8.2: the December 2026 print ─────────────────────────────────────────
+
+const MON = '([A-Za-z]{3,4})\\.?';
+const DATED_2026 = new RegExp(`^${MON} (\\d{1,2}) ${MON} (\\d{1,2})(?: (.*))?$`);
+const FX_2026 = /^(\d[\d,]*\.\d{2}) (\d+\.\d+) ([A-Z]{3})$/;
+// the masked card number as printed ("•••• •••• ••01 2345") or as a redacted fixture carries it
+const CARD = /((?:[•X·*]{4}|\d{4}) [•X·*]{4} (?:[•X·*]{2}\d{2}|[•X·*]{4}) \d{4})$/;
+const PERIOD_2026 = new RegExp(`Statement period:\\s*${MON}\\s+(\\d{1,2})\\s*-\\s*([A-Za-z]{3,9}\\.?\\s+\\d{1,2},?\\s+\\d{4})`, 'i');
+
+function classify2026(t) {
+  if (/^Payment due date\b/i.test(t)) return 'Payment due date and available credit, not a transaction';
+  if (/^as of [A-Za-z]{3,9}\.? \d{1,2},? \d{4}/i.test(t)) return 'Calculating your balance: the date of the previous balance, and the interest on purchases';
+  if (/Subtotal\b/i.test(t)) return 'Subtotal of a section, not a transaction';
+  if (/^Previous balance\b/i.test(t)) return 'Calculating your balance: previous balance, carried as the section opening';
+  if (/^(Statement|New) balance\b/i.test(t)) return 'Statement balance, carried as the section closing';
+  if (/=\s*\$[\d,]+\.\d{2}$/.test(t)) return 'Fare or fee detail of the item above, not a transaction';
+  return null;
+}
+
+/** A row that is no merchant: a header, the holder's card line, a page marker, a currency or fare detail. */
+function notMerchant(t) {
+  return t === '' || CARD.test(t) || FX_2026.test(t) || /^Trans\. date\b/i.test(t) || /^(continued|Statement activity\b|PAYMENTS$|Page \d+ of \d+)/i.test(t)
+    || moneyTokens(t).length > 0;
+}
+
+function parse2026(pages) {
+  const layout = `${ID} (December 2026 print)`;
+
+  const periodRow = required(findRow(pages, PERIOD_2026), layout, 'the statement period');
+  const end = parseLongDate(periodRow.match[3]);
+  const startMonth = monthIndex(periodRow.match[1]);
+  if (!end || !startMonth) throw new ParseError(`${layout}: statement period "${periodRow.row}" did not yield two dates`);
+  const endYear = Number(end.slice(0, 4));
+  const startYear = startMonth > Number(end.slice(5, 7)) ? endYear - 1 : endYear;
+  const period = { start: isoDate(startYear, startMonth, periodRow.match[2]), end };
+
+  const closingRow = required(findRow(pages, /^Statement balance (-?\$[\d,]+\.\d{2}(?: CR)?)/i), layout, 'the statement balance');
+  const closing = parseMoney(closingRow.match[1]);
+  const openingRow = required(findRow(pages, /^Previous balance (-?\$[\d,]+\.\d{2}(?: CR)?)/i), layout, 'the previous balance');
+  const opening = parseMoney(openingRow.match[1]);
+  if (closing === null || opening === null) throw new ParseError(`${layout}: the statement or previous balance is not a figure`);
+
+  const acctRow = required(findRow(pages, CARD), layout, 'the card number');
+  const accountNumber = acctRow.match[1];
+  // every card holder's activity is headed by "NAME  •••• •••• ••01 2345"
+  const holders = [];
+  for (const r of walk(pages)) {
+    const c = collapse(r.row);
+    const m = CARD.exec(c);
+    if (!m || m.index === 0) continue;
+    const name = HOLDER_LINE.exec(c.slice(0, m.index).trim());
+    if (name && !holders.includes(name[1])) holders.push(name[1]);
+  }
+  if (holders.length === 0) throw new ParseError(`${layout}: no card holder line ("NAME  •••• •••• ••nn nnnn") was found`);
+
+  const consumed = new Set();
+  const items = [];
+  let sequence = 0;
+  let lastItem = null;
+  for (const [pi, rows] of pages.entries()) {
+    const page = pi + 1;
+    let pending = null;   // the row above: a merchant whose dated amount is on the next line
+    for (let i = 0; i < rows.length; i++) {
+      const c = collapse(rows[i]);
+      const dated = DATED_2026.exec(c);
+      const month = dated && monthIndex(dated[1]);
+      const postMonth = dated && monthIndex(dated[3]);
+      if (dated && month && postMonth) {
+        const rest = dated[5] || '';
+        const money = MONEY.exec(rest);
+        if (!money) throw new ParseError(`${layout}: page ${page} row ${i} is dated but carries no amount: "${rows[i]}"`, { page, index: i });
+        let description = rest.slice(0, money.index).trim();
+        if (description.length === 0) {
+          if (!pending) throw new ParseError(`${layout}: page ${page} row ${i} is a dated amount with no description and none on the row before: "${rows[i]}"`, { page, index: i });
+          description = pending;
+        }
+        const amount = parseMoney(money[0]);
+        if (amount === null) throw new ParseError(`${layout}: page ${page} row ${i}: amount unreadable: "${rows[i]}"`, { page, index: i });
+        const item = lineItem({
+          date: isoDate(yearFor(month, Number(dated[2]), period), month, dated[2]),
+          effectiveDate: isoDate(yearFor(postMonth, Number(dated[4]), period), postMonth, dated[4]),
+          description,
+          amount,
+          page,
+          sequence: sequence++,
+          category: /^PAYMENT\b/i.test(description) && amount < 0 ? 'Payment' : /INTEREST CHARGE/i.test(description) ? 'Interest' : null,
+        });
+        items.push(item);
+        lastItem = item;
+        consumed.add(rowKey(page, i));
+        pending = null;
+        continue;
+      }
+      const fx = FX_2026.exec(c);
+      if (fx) {
+        if (!lastItem) throw new ParseError(`${layout}: page ${page} row ${i} is a foreign-currency detail with no item before it: "${rows[i]}"`, { page, index: i });
+        lastItem.description = `${lastItem.description}  ${fx[1]} ${fx[3]} ${fx[2]}`;
+        lastItem.category = 'Foreign currency';
+        consumed.add(rowKey(page, i));
+        pending = null;
+        continue;
+      }
+      pending = notMerchant(c) ? null : c;
+    }
+  }
+
+  const ignored = ignoredRows(pages, { consumed, classify: classify2026, layout });
 
   return finish({
     layout, issuer: "President's Choice Financial", documentType: 'credit-card', period,

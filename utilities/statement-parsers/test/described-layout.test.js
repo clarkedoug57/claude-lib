@@ -93,6 +93,30 @@ describe('reading with a stored description', () => {
     assert.deepEqual(s.sections[0].items.map((i) => [i.date, i.amount]), [['2026-09-14', 4.5], ['2026-09-20', -300]]);
   });
 
+  // v0.8.2 (PCC R-1135): PC Financial's December 2026 card prints its previous balance AFTER the transactions,
+  // in a summary box with more cells beside the figure; learning its layout failed "a transaction row before
+  // the opening balance". A balance line is now found wherever it is printed.
+  test('"printed": a previous balance printed after the transactions, beside other cells, still opens the section', () => {
+    const pages = [[
+      'Sample Card Rewards Visa',
+      'Statement from 12/09/26 to 11/10/26',
+      'Card ending ··1111',
+      'New balance  4.50  Minimum payment  10.00',
+      'Trans  Description  Amount',
+      '14/09  COFFEE SHOP  4.50',
+      '20/09  PAYMENT RECEIVED  300.00 CR',
+      'Calculating your balance',
+      'Previous balance  300.00  Interest charges on this statement',
+    ]];
+    const s = parseWithDescription(pages, CARD_DESCRIPTION);
+    assert.equal(s.sections[0].opening.balance, 300);
+    assert.equal(s.sections[0].closing.balance, 4.5);
+    assert.deepEqual(s.sections[0].items.map((i) => [i.date, i.amount]), [['2026-09-14', 4.5], ['2026-09-20', -300]]);
+    // a second line under the same label must say the same figure, else it is refused
+    assert.doesNotThrow(() => parseWithDescription([[...pages[0], 'Previous balance  300.00']], CARD_DESCRIPTION));
+    assert.throws(() => parseWithDescription([[...pages[0], 'Previous balance  301.00']], CARD_DESCRIPTION), /a second opening balance, 301, unlike the first, 300/);
+  });
+
   test('a wrong description does not balance, and is refused — never a guess', () => {
     const noLowers = { ...LOC_DESCRIPTION, lowers: ['^NOTHING'] };
     assert.throws(() => parseWithDescription(LOC_PAGES, noLowers), (e) => e instanceof ParseError && /does not reconcile/.test(e.message));

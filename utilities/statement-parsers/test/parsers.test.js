@@ -165,6 +165,107 @@ describe('the Simplii card credit forms (no corpus month carries a payment — s
   });
 });
 
+// v0.8.2 (PCC R-1135, S395): PC Financial's December 2026 redesign of the same card. Synthetic rows in the
+// shape measured on a real statement (every figure, name and number here is made up) — the old reader
+// refused it at detection, and a person paid for a reading of a card the library knew.
+describe('the PC World Elite Mastercard, December 2026 print', () => {
+  const pages = (period = 'Nov. 09 - Dec. 08, 2026') => [[
+    'PC  ®  World Elite Mastercard  ®',
+    '•••• •••• ••01 2345',
+    `Statement period:  ${period}`,
+    'HOLDER-1',
+    'REDACTED',
+    'Page 1 of 3',
+    'Payment Summary  Credit summary',
+    'Statement balance  $1,256.10  Summary  Credit  Cash advance',
+    'Minimum payment  $25.00  Limit  $10,000.00  $5,000.00',
+    'Payment due date  Jan. 02, 2027  Available  $8,743.90  $5,000.00',
+    'Notifications for you',
+    'We’ve updated your statement to make key information easier to find, including your balance, transactions and interest',
+    'Statement activity',
+    'PAYMENTS',
+    'Trans. date  Post date  Description  Amount ($)',
+    'Dec. 03  Dec. 04  Payment CIBC  -$2,000.00',
+    'Payment Subtotal for HOLDER-1 •••• 2345  -$2,000.00',
+    'HOLDER-1  •••• •••• ••01 2345',
+    'Trans. date  Post date  Description  Amount ($)',
+    'Nov. 10  Nov. 11  SAMPLE GROCER ELORA ON  $100.00',
+    'SAMPLE CLOUD SAN FRANCISCO CA USD',
+    'Nov. 20  Nov. 21  $14.13',
+    '10.00 1.413000000 USA',
+    'continued',
+  ], [
+    'PC  ®  World Elite Mastercard  ®',
+    'HOLDER-1 •••• •••• ••01 2345',
+    `Statement period:  ${period}  Page 2 of 3`,
+    'Statement activity continued',
+    'Trans. date  Post date  Description  Amount ($)',
+    'Sample Air Vancouver BC',
+    'Dec. 01  Dec. 02  $200.00',
+    'Travel Service=$20.00',
+    'Dec. 05  Dec. 06  Sample Cafe Toronto ON  $40.00',
+    'Dec. 08  Dec. 08  PURCHASE INTEREST CHARGE  $1.97',
+    'Calculating your balance  Interest Rates',
+    'Previous balance  $2,900.00  Interest charges on this statement',
+    'as of  Nov. 08, 2026  Purchases  $1.97',
+    'Purchases  $354.13  Cash Advances  $0.00',
+    'Interest  $1.97',
+    'Payments  -$2,000.00  Daily interest rate',
+    'New balance  $1,256.10  Purchases  0.05474%',
+  ], [
+    'PC  ®  World Elite Mastercard  ®',
+    'HOLDER-1 •••• •••• ••01 2345',
+    `Statement period:  ${period}  Page 3 of 3`,
+  ]];
+
+  test('detection routes it to the card it is; it reads and balances to the cent', () => {
+    const r = parseDocument(pages());
+    assert.equal(r.detection.id, 'pc-world-elite-mastercard');
+    const s = r.statement;
+    assert.deepEqual(s.period, { start: '2026-11-09', end: '2026-12-08' });
+    const sec = s.sections[0];
+    assert.deepEqual(sec.identity, { accountNumber: '•••• •••• ••01 2345', holders: ['HOLDER-1'], label: 'PC World Elite Mastercard' });
+    assert.equal(sec.opening.balance, 2900);
+    assert.equal(sec.closing.balance, 1256.1);
+    assert.deepEqual(sec.items.map((i) => [i.date, i.effectiveDate, i.description, i.amount, i.category]), [
+      ['2026-12-03', '2026-12-04', 'Payment CIBC', -2000, 'Payment'],
+      ['2026-11-10', '2026-11-11', 'SAMPLE GROCER ELORA ON', 100, null],
+      ['2026-11-20', '2026-11-21', 'SAMPLE CLOUD SAN FRANCISCO CA USD  10.00 USA 1.413000000', 14.13, 'Foreign currency'],
+      ['2026-12-01', '2026-12-02', 'Sample Air Vancouver BC', 200, null],
+      ['2026-12-05', '2026-12-06', 'Sample Cafe Toronto ON', 40, null],
+      ['2026-12-08', '2026-12-08', 'PURCHASE INTEREST CHARGE', 1.97, 'Interest'],
+    ]);
+    // the fare line, the due date and the balance lines are explained, never items
+    const reasons = s.ignored.map((x) => x.reason).join(' | ');
+    assert.match(reasons, /Fare or fee detail/);
+    assert.match(reasons, /Payment due date/);
+    assert.match(reasons, /date of the previous balance/);
+  });
+
+  test('a period across New Year takes the start year from the end', () => {
+    const p = pages('Dec. 09 - Jan. 08, 2027').map((rows) => rows.map((r) => r
+      .replace(/^Nov\. (\d+)  Nov\. (\d+)/, 'Dec. $1  Dec. $2').replace(/^Dec\. 0(\d)  Dec\. 0(\d)/, 'Jan. 0$1  Jan. 0$2')
+      .replace('as of  Nov. 08, 2026', 'as of  Dec. 08, 2026')));
+    const s = PARSERS['pc-world-elite-mastercard'].parse(p);
+    assert.deepEqual(s.period, { start: '2026-12-09', end: '2027-01-08' });
+    assert.equal(s.sections[0].items[1].date, '2026-12-10');
+    assert.equal(s.sections[0].items[0].date, '2027-01-03');
+  });
+
+  test('a new row the print does not explain is still refused, never guessed', () => {
+    const p = pages();
+    p[1].splice(8, 0, 'Dec. 06  CASH BACK REWARD  $5.00');   // dated, an amount, and not a transaction row of this print
+    assert.throws(() => PARSERS['pc-world-elite-mastercard'].parse(p), ParseError);
+  });
+
+  test('every other parser refuses these rows', () => {
+    for (const other of PARSER_IDS) {
+      if (other === 'pc-world-elite-mastercard') continue;
+      assert.throws(() => PARSERS[other].parse(pages()), ParseError, `${other} accepted the December 2026 print`);
+    }
+  });
+});
+
 // v0.7.0 (PCC S388, R-1081 stage 4): the deposit-account ledger's rules that one fixture month
 // cannot show on its own.
 describe('the sign rule for lines that share one printed balance', () => {

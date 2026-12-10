@@ -33,7 +33,7 @@
 
 import {
   ParseError, cells, collapse, parseMoney, walk, findRow, rowKey, ignoredRows, finish, lineItem, round2,
-  monthIndex, isoDate, yearFor,
+  monthIndex, isoDate, yearFor, moneyTokens,
 } from './common.js';
 import { readDepositLedger } from './deposit-ledger.js';
 
@@ -253,12 +253,40 @@ function dateReader(d, period) {
  * them). The table is entered at its header row and left at an end row or a page break, as in
  * deposit-ledger.js.
  */
+/**
+ * v0.8.2 (PCC R-1135): a balance line wherever it is printed — a card prints its previous balance in a summary
+ * box, before the table, after it, or on the last page (PC Financial's December 2026 print: page 4, after the
+ * transactions; the agent's description of it failed "a transaction row before the opening balance"). The
+ * label is the text before the line's FIRST figure (a summary box prints more cells after it). First match.
+ * @returns {{ key: string, value: number, page: number, index: number } | null}
+ */
+export function findBalanceLine(pages, re, dateOf = null) {
+  for (const r of walk(pages)) {
+    const text = collapse(r.row);
+    const first = moneyTokens(text)[0];
+    if (!first) continue;
+    let label = collapse(text.slice(0, first.index));
+    const dated = dateOf ? dateOf(label) : null;   // a balance line may carry its date ("Oct 16  Previous balance")
+    if (dated) label = collapse(dated.rest);
+    if (re.test(label)) return { key: rowKey(r.page, r.index), value: first.value, page: r.page, index: r.index };
+  }
+  return null;
+}
+
 function readSignedTable(pages, spec) {
   const { layout } = spec;
   const consumed = new Set();
   const entries = [];
   let pending = []; let pendingDate = null; let currentDate = null;
-  let opening = null; let closing = null; let running = null;
+  // v0.8.2: the opening and the closing are found first, wherever they are printed, so the order of the page
+  // never refuses a statement that balances; a second line under the same label must say the same figure.
+  const openLine = findBalanceLine(pages, spec.opening, spec.dateOf);
+  const closeLine = findBalanceLine(pages, spec.closing, spec.dateOf);
+  if (openLine) consumed.add(openLine.key);
+  if (closeLine) consumed.add(closeLine.key);
+  let opening = openLine ? openLine.value : null;
+  let closing = closeLine ? closeLine.value : null;
+  let running = opening;
   let stopped = false; let lastPage = 0; let inTable = false;
 
   for (const r of walk(pages)) {
@@ -300,20 +328,20 @@ function readSignedTable(pages, spec) {
     const last = money[money.length - 1];
 
     if (spec.opening.test(head)) {
-      if (opening !== null) throw new ParseError(`${layout}: ${where}: a second opening balance`, r);
-      opening = last; running = last;
+      if (opening === null) { opening = last; running = last; }
+      else if (Math.abs(last - opening) > 0.005) throw new ParseError(`${layout}: ${where}: a second opening balance, ${last}, unlike the first, ${opening}`, r);
       consumed.add(rowKey(r.page, r.index));
       continue;
     }
     if (spec.forward && spec.forward.test(head)) continue;   // left for ignoredRows, classified as carried forward
     if (spec.closing.test(head)) {
-      if (closing !== null) throw new ParseError(`${layout}: ${where}: a second closing balance`, r);
-      closing = last;
+      if (closing === null) closing = last;
+      else if (Math.abs(last - closing) > 0.005) throw new ParseError(`${layout}: ${where}: a second closing balance, ${last}, unlike the first, ${closing}`, r);
       consumed.add(rowKey(r.page, r.index));
       stopped = true;
       continue;
     }
-    if (opening === null) throw new ParseError(`${layout}: ${where}: a transaction row before the opening balance: "${r.row.trim()}"`, r);
+    if (opening === null) throw new ParseError(`${layout}: the opening balance was not found anywhere in the document (first transaction at ${where})`, r);
     if (money.length > 2) throw new ParseError(`${layout}: ${where}: ${money.length} figures on one transaction row: "${r.row.trim()}"`, r);
 
     const description = spec.wrap === 'before' ? collapse([...pending, head].join(' ')) : head;

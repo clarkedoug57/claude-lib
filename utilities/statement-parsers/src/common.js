@@ -32,7 +32,7 @@
 
 import { validateStatement } from '../../statement-model/src/index.js';
 import { sectionToReconcileInput } from '../../statement-model/src/index.js';
-import { reconcile, RECONCILE_STATUS } from '../../statement-core/src/index.js';
+import { reconcile, checkHoldings, RECONCILE_STATUS } from '../../statement-core/src/index.js';
 
 export class ParseError extends Error {
   constructor(message, detail = {}) {
@@ -251,6 +251,10 @@ export function finish({ layout, issuer, documentType, currency = 'CAD', period,
     const r = reconcile(sectionToReconcileInput(section));
     if (r.status !== RECONCILE_STATUS.BALANCED) {
       throw new ParseError(`${layout}: section ${i} (${section.identity.accountNumber}) does not reconcile — opening ${r.balance.opening} + Σ items = ${r.balance.computed}, closing ${r.balance.closing}, variance ${r.balance.variance} (${r.balance.path})`, { section: i, balance: r.balance });
+    }
+    if (section.positions) {   // v0.9.0: an investment account's holdings, to the share
+      const h = checkHoldings(section.positions, section.closing.balance);
+      if (!h.ok) throw new ParseError(`${layout}: section ${i} (${section.identity.accountNumber}, ${section.positions.currency}) holdings do not prove: ${h.failures.join('; ')}`, { section: i, holdings: h });
     }
   }
   return statement;

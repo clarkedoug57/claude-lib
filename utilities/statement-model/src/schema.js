@@ -26,7 +26,23 @@
  *     opening        { balance, printed }  the issuer's own figure
  *     closing        { balance, printed }
  *     items          LineItem[], in print order
- *     positions      optional { opening[], closing[] } for investment accounts
+ *     positions      null, or an investment account's holdings (v0.9.0, PCC R-1206):
+ *                      currency   the section's own currency — one account holding two
+ *                                 currencies is two sections
+ *                      opening    { name, symbol, quantity }[] held at the start, or null
+ *                                 when the issuer prints no such table (most do not)
+ *                      closing    Position[], the holdings table
+ *                      total      the table's printed total, or null
+ *                      activity   what each line did: the LineItem it belongs to (by
+ *                                 sequence), its kind, its security and the shares it moved
+ *
+ *   Position
+ *     name           the security as printed
+ *     symbol         the ticker or fund code when one is printed, else ''
+ *     quantity       shares, units or par value
+ *     price          as printed (a bond's is per 100 of par), or null
+ *     bookCost       the holding's TOTAL cost, never per share; null when none is printed
+ *     marketValue    as printed, or null
  *
  *   LineItem
  *     date           the date the issuer's period totals use (ISO)
@@ -73,9 +89,47 @@ const balanceAnchor = {
 const position = {
   type: 'object',
   additionalProperties: false,
-  required: ['symbol', 'quantity', 'price'],
+  required: ['name', 'symbol', 'quantity', 'price', 'bookCost', 'marketValue'],
   properties: {
-    symbol: { type: 'string', minLength: 1 },
+    name: { type: 'string', minLength: 1 },
+    symbol: { type: 'string' },
+    quantity: { type: 'number' },
+    price: { type: ['number', 'null'] },
+    bookCost: { type: ['number', 'null'] },
+    marketValue: { type: ['number', 'null'] },
+  },
+};
+
+const held = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name', 'symbol', 'quantity'],
+  properties: {
+    name: { type: 'string', minLength: 1 },
+    symbol: { type: 'string' },
+    quantity: { type: 'number' },
+  },
+};
+
+/**
+ * What an investment line was (v0.9.0). 'reinvest' is a distribution taken as shares; 'split' is any
+ * change of share count with no trade; 'other' is a cash line none of the words fit.
+ */
+export const ACTIVITY_KINDS = Object.freeze([
+  'buy', 'sell', 'reinvest', 'dividend', 'interest', 'fee', 'tax', 'deposit', 'withdrawal',
+  'transfer-in', 'transfer-out', 'split', 'other',
+]);
+
+const activity = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['sequence', 'kind', 'name', 'symbol', 'quantity', 'price'],
+  properties: {
+    sequence: { type: 'integer', minimum: 0 },
+    kind: { type: 'string', enum: [...ACTIVITY_KINDS] },
+    name: { type: 'string' },
+    symbol: { type: 'string' },
+    // Shares MOVED: + into the account, − out, 0 when none did (a dividend's printed quantity moves none).
     quantity: { type: 'number' },
     price: { type: ['number', 'null'] },
   },
@@ -119,10 +173,21 @@ export const ACCOUNT_SECTION_SCHEMA = {
     positions: {
       type: ['object', 'null'],
       additionalProperties: false,
-      required: ['opening', 'closing'],
+      required: ['currency', 'opening', 'closing', 'total', 'activity'],
       properties: {
-        opening: { type: 'array', items: position },
+        currency: { type: 'string', pattern: '^[A-Z]{3}$' },
+        opening: { type: ['array', 'null'], items: held },
         closing: { type: 'array', items: position },
+        total: {
+          type: ['object', 'null'],
+          additionalProperties: false,
+          required: ['bookCost', 'marketValue'],
+          properties: {
+            bookCost: { type: ['number', 'null'] },
+            marketValue: { type: 'number' },
+          },
+        },
+        activity: { type: 'array', items: activity },
       },
     },
   },

@@ -186,7 +186,7 @@ const propose = (input, id = 'tu-1') => ({ stopReason: 'tool_use', toolUses: [{ 
 describe('text document: a right proposal', () => {
   test('is accepted in one call, and the port saw the frozen prompt, the strict tools and the rows', async () => {
     const port = scriptedPort([propose(chequingProposal())]);
-    const r = await runLayoutAgent({ source: { fileName: 'chq.pdf', pages: CHEQUING_PAGES }, model: port });
+    const r = await runLayoutAgent({ source: { fileName: 'chq.pdf', pages: CHEQUING_PAGES, documentType: 'chequing' }, model: port });
     assert.equal(r.outcome, RUN_OUTCOME.PROPOSED);
     assert.equal(r.usage.calls, 1);
     assert.equal(r.usage.costUsd, 0.01);

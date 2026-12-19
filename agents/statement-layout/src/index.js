@@ -6,4 +6,5 @@ export { SYSTEM_PROMPT, TOOL_NAMES, VERDICT_KIND, tools, documentMessage, feedba
 export {
   runDescribeAgent, checkDescription, describeTools, describeMessage, DESCRIBE_OUTCOME, DESCRIBE_TOOL,
   DESCRIBE_SYSTEM_PROMPT, DESCRIBE_INPUT_SCHEMA, DEFAULT_DESCRIBE_OPTIONS,
+  DESCRIBE_INVESTMENT_SYSTEM_PROMPT, DESCRIBE_INVESTMENT_INPUT_SCHEMA,   // v0.9.0 (PCC R-1206)
 } from './describe.js';

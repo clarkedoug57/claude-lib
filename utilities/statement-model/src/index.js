@@ -12,10 +12,10 @@
  *                           reconcile gate's { opening, closing, items }
  */
 
-import { STATEMENT_SCHEMA, ACCOUNT_SECTION_SCHEMA, LINE_ITEM_SCHEMA, IGNORED_ROW_SCHEMA } from './schema.js';
+import { STATEMENT_SCHEMA, ACCOUNT_SECTION_SCHEMA, LINE_ITEM_SCHEMA, IGNORED_ROW_SCHEMA, ACTIVITY_KINDS } from './schema.js';
 import { validateAgainst } from './validate.js';
 
-export { STATEMENT_SCHEMA, ACCOUNT_SECTION_SCHEMA, LINE_ITEM_SCHEMA, IGNORED_ROW_SCHEMA, validateAgainst };
+export { STATEMENT_SCHEMA, ACCOUNT_SECTION_SCHEMA, LINE_ITEM_SCHEMA, IGNORED_ROW_SCHEMA, ACTIVITY_KINDS, validateAgainst };
 
 export function validateStatement(statement) {
   return validateAgainst(STATEMENT_SCHEMA, statement);
@@ -73,6 +73,10 @@ export function statementToolSchema() {
  * computed its running balances in that order — so the gate is told to walk
  * the items in sequence alone (`ordering: 'printed'`), never re-sorted by date.
  * A bank that prints a reversal after later-dated lines is still balanced.
+ *
+ * v0.9.0: this is the CASH gate. An investment section's holdings are proven by
+ * statement-core's checkHoldings, which needs no opening table: most issuers
+ * print none, and a holding with no printed opening is not an unexplained one.
  */
 export function sectionToReconcileInput(section) {
   const items = (section.items || []).map((it, i) => ({
@@ -83,10 +87,9 @@ export function sectionToReconcileInput(section) {
     amount: it.amount,
     runningBalance: it.runningBalance ?? null,
   }));
-  const positionsOf = (list) => (list || []).map((p) => ({ symbol: p.symbol, quantity: p.quantity, price: p.price ?? undefined }));
   return {
-    opening: { balance: section.opening.balance, positions: positionsOf(section.positions?.opening) },
-    closing: { balance: section.closing.balance, printed: section.closing.printed === true, positions: positionsOf(section.positions?.closing) },
+    opening: { balance: section.opening.balance, positions: [] },
+    closing: { balance: section.closing.balance, printed: section.closing.printed === true, positions: [] },
     items,
     options: { ordering: 'printed' },
   };

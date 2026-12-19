@@ -27,45 +27,31 @@
  *   balance and is refused.
  *
  * WHAT A DESCRIPTION MAY NOT HOLD (descriptionLeaks): an app shares one description with every person
- * who banks there, so it carries no account number, no holder's name and no run of four or more digits
- * (a year, a number) — only the words of the page's furniture.
+ * who banks there, so it carries no account number, no holder's name, no security the person holds and
+ * no run of four or more digits (a year, a number) — only the words of the page's furniture.
+ *
+ * INVESTMENTS (v0.9.0, PCC R-1206): documentType 'investment' adds the holdings table and what each
+ * activity line did — described-investment.js, which reads it and says what it holds.
  */
 
 import {
   ParseError, cells, collapse, parseMoney, walk, findRow, rowKey, ignoredRows, finish, lineItem, round2,
-  monthIndex, isoDate, yearFor, moneyTokens,
+  isoDate, moneyTokens,
 } from './common.js';
 import { readDepositLedger } from './deposit-ledger.js';
+import { compilePattern, hasGroup, monthOf, yearOf, dateReader } from './description-patterns.js';
+import { readInvestment, investmentErrors, investmentStrings } from './described-investment.js';
+
+export { compilePattern, nestedRepeat, MAX_PATTERN_CHARS } from './description-patterns.js';
 
 export const DESCRIPTION_VERSION = 1;
 export const SIGN_MODES = Object.freeze(['balance', 'printed', 'lowers']);
-export const DESCRIBED_DOCUMENT_TYPES = Object.freeze(['chequing', 'credit-card', 'line-of-credit']);
+export const INVESTMENT = 'investment';
+export const DESCRIBED_DOCUMENT_TYPES = Object.freeze(['chequing', 'credit-card', 'line-of-credit', INVESTMENT]);
 export const WRAP_MODES = Object.freeze(['after', 'before']);
-export const MAX_PATTERN_CHARS = 300;
 
 const isStr = (v) => typeof v === 'string';
 const isStrArr = (v) => Array.isArray(v) && v.every(isStr);
-
-/**
- * v0.8.1 (PCC S391 review): a group that repeats and holds a repeat — (a+)+, (\s*\S+)*, (x{1,3})+ — can
- * backtrack without end on a long row, and a stored pattern runs in every family's browser. Refused.
- */
-const NESTED_REPEAT = /\((?:[^()\\]|\\.)*(?:[+*]|\{\d+,?\d*\})(?:[^()\\]|\\.)*\)(?:[+*]|\{\d+,\d*\})/;
-export const nestedRepeat = (source) => NESTED_REPEAT.test(String(source));
-
-/** One stored pattern → a case-insensitive RegExp, or a ParseError naming where it is. */
-export function compilePattern(source, where) {
-  if (!isStr(source) || source.length === 0) throw new ParseError(`description: ${where} is not a pattern`);
-  if (source.length > MAX_PATTERN_CHARS) throw new ParseError(`description: ${where} is longer than ${MAX_PATTERN_CHARS} characters`);
-  if (nestedRepeat(source)) throw new ParseError(`description: ${where} repeats a group that itself repeats — it could run without end on a long row; write it without the nested repeat`);
-  try {
-    return new RegExp(source, 'i');
-  } catch (e) {
-    throw new ParseError(`description: ${where} is not a valid pattern: ${e.message}`);
-  }
-}
-
-const hasGroup = (source, name) => isStr(source) && source.includes(`(?<${name}>`);
 
 /**
  * Is this value a description this reader can follow? Every problem is listed, never the first only,
@@ -89,7 +75,7 @@ export function validateDescription(d) {
   if (!d.period || !isStr(d.period.pattern)) errors.push('period.pattern is required');
   else {
     pattern(d.period.pattern, 'period.pattern');
-    for (const g of ['sm', 'sd', 'em', 'ed', 'ey']) if (!hasGroup(d.period.pattern, g)) errors.push(`period.pattern must capture (?<${g}>…)`);
+    for (const g of d.documentType === INVESTMENT ? ['ed', 'ey'] : ['sm', 'sd', 'em', 'ed', 'ey']) if (!hasGroup(d.period.pattern, g)) errors.push(`period.pattern must capture (?<${g}>…)`);
   }
 
   const an = d.accountNumber || {};
@@ -104,7 +90,7 @@ export function validateDescription(d) {
 
   const t = d.table || {};
   pattern(t.header, 'table.header');
-  if (!isStrArr(t.end) || t.end.length > 8) errors.push('table.end holds at most 8 patterns');
+  if (!isStrArr(t.end) || t.end.length > 16) errors.push('table.end holds at most 16 patterns');
   else t.end.forEach((p, i) => pattern(p, `table.end[${i}]`));
   pattern(t.stopAt ?? null, 'table.stopAt', { nullable: true });
   if (!isStrArr(t.noise) || t.noise.length > 12) errors.push('table.noise holds at most 12 patterns');
@@ -137,6 +123,8 @@ export function validateDescription(d) {
     if (!r || !isStr(r.reason) || r.reason.trim().length < 3 || r.reason.length > 160) errors.push(`ignore[${i}].reason must be 3 to 160 characters`);
     pattern(r?.pattern, `ignore[${i}].pattern`);
   });
+  if (d.documentType === INVESTMENT) errors.push(...investmentErrors(d));
+  else if (d.investment != null) errors.push('only an investment layout carries an investment object');
   return { ok: errors.length === 0, errors };
 }
 
@@ -156,19 +144,27 @@ function strings(d) {
   (d.lowers || []).forEach((p, i) => add(p, `lowers[${i}]`));
   add(d.opening, 'opening'); add(d.closing, 'closing'); add(d.forward, 'forward');
   (d.ignore || []).forEach((r, i) => { add(r?.pattern, `ignore[${i}].pattern`); add(r?.reason, `ignore[${i}].reason`); });
+  if (d.investment) out.push(...investmentStrings(d.investment));
   return out;
 }
 
 /**
  * What in a description belongs to one person rather than to the bank's page: a run of four or more
  * digits (an account number, a year, an amount), or any holder's name or account number the reading
- * found. A pattern's escapes (\d{4}) are not digits. Empty means it may be shared.
+ * found. A pattern's escapes (\d{4}) are not digits. Empty means it may be shared. v0.9.0: nor may it
+ * name what the person holds (a holding's name of 8+ letters, or its ticker of 3+ as a capitalised word;
+ * a page heading is not read as a ticker — "Book COST").
  * @returns {string[]}
  */
 export function descriptionLeaks(d, statement = null) {
   const leaks = [];
   const personal = [];
+  const heldNames = []; const heldSymbols = [];
   for (const s of statement?.sections || []) {
+    for (const p of [...(s.positions?.closing || []), ...(s.positions?.activity || [])]) {
+      if (isStr(p.name) && p.name.replace(/[^a-z]/gi, '').length >= 8) heldNames.push(collapse(p.name).toLowerCase());
+      if (isStr(p.symbol) && /^[A-Za-z0-9.]{3,}$/.test(p.symbol)) heldSymbols.push(new RegExp(`(?<![A-Za-z0-9])${p.symbol.replace(/\./g, '\\.')}(?![A-Za-z0-9])`));
+    }
     for (const h of s.identity?.holders || []) if (isStr(h) && h.trim().length >= 3) personal.push(h.trim().toLowerCase());
     const acct = String(s.identity?.accountNumber || '').replace(/\D/g, '');
     if (acct.length >= 4) personal.push(acct.slice(-4));
@@ -178,6 +174,7 @@ export function descriptionLeaks(d, statement = null) {
     if (/\d{4,}/.test(literal)) leaks.push(`${where} carries a run of four or more digits`);
     const low = text.toLowerCase();
     for (const p of personal) if (low.includes(p)) { leaks.push(`${where} carries the holder's name or account number`); break; }
+    if (heldNames.some((p) => low.includes(p)) || (!/header|must/.test(where) && heldSymbols.some((re) => re.test(literal)))) leaks.push(`${where} names a security this person holds`);
   }
   return leaks;
 }
@@ -196,26 +193,18 @@ export function describedFingerprint(id, d) {
   return { id, version: `described v${d.version}`, label: `${d.issuer} ${d.documentType} (learned)`, must: d.must.map(mustMatcher), mustNot: [] };
 }
 
-const monthOf = (v) => {
-  const n = Number(v);
-  if (Number.isInteger(n) && n >= 1 && n <= 12) return n;
-  return monthIndex(v);
-};
-const yearOf = (v) => {
-  const s = String(v ?? '');
-  if (/^\d{4}$/.test(s)) return Number(s);
-  if (/^\d{2}$/.test(s)) return 2000 + Number(s);
-  return null;
-};
-
+/**
+ * The statement period. v0.9.0: brokers print less than two dates — "December 1 to 31, 2026" names its month
+ * once, and some print only the last day ("as of October 31, 2026"), whose month is then the period.
+ */
 function readPeriod(pages, d, layout) {
   const re = compilePattern(d.period.pattern, 'period.pattern');
   const row = findRow(pages, re);
   if (!row) throw new ParseError(`${layout}: the statement period was not found`);
   const g = row.match.groups || {};
-  const sm = monthOf(g.sm); const em = monthOf(g.em);
+  const em = monthOf(g.em ?? g.sm); const sm = monthOf(g.sm ?? g.em);
   const ey = yearOf(g.ey);
-  const sd = Number(g.sd); const ed = Number(g.ed);
+  const sd = Number(g.sd ?? 1); const ed = Number(g.ed);
   if (!sm || !em || !ey || !(sd >= 1 && sd <= 31) || !(ed >= 1 && ed <= 31)) throw new ParseError(`${layout}: statement period "${collapse(row.row)}" is not two dates`);
   const sy = yearOf(g.sy) ?? (sm > em ? ey - 1 : ey);
   return { start: isoDate(sy, sm, sd), end: isoDate(ey, em, ed) };
@@ -233,19 +222,6 @@ function readAccountNumber(pages, d, layout) {
   const v = label ? collapse((pages[label.page - 1] || [])[label.index + 1] || '') : '';
   if (!v) throw new ParseError(`${layout}: no account number after its label`);
   return v;
-}
-
-function dateReader(d, period) {
-  const re = compilePattern(d.dates.pattern, 'dates.pattern');
-  return (head) => {
-    const m = re.exec(head);
-    if (!m || m.index !== 0) return null;
-    const g = m.groups || {};
-    const month = monthOf(g.m); const day = Number(g.d);
-    if (!month || !(day >= 1 && day <= 31)) return null;
-    const y = yearOf(g.y) ?? yearFor(month, day, period);
-    return { iso: isoDate(y, month, day), rest: head.slice(m[0].length) };
-  };
 }
 
 /**
@@ -379,6 +355,16 @@ export function parseWithDescription(pages, d, { layout = 'described-layout' } =
   const v = validateDescription(d);
   if (!v.ok) throw new ParseError(`${layout}: the description is not one this reader can follow: ${v.errors.join('; ')}`, { errors: v.errors });
   const period = readPeriod(pages, d, layout);
+  const reasons = d.ignore.map((r, i) => ({ re: compilePattern(r.pattern, `ignore[${i}].pattern`), reason: r.reason.trim() }));
+  const reasonFor = (t) => reasons.find((k) => k.re.test(t))?.reason ?? null;
+  if (d.documentType === INVESTMENT) {
+    const { sections, consumed } = readInvestment(pages, d, { layout, period });
+    const classify = (t) => reasonFor(t) ?? 'Outside the holdings and activity tables; the cash and the holdings both prove without it';
+    return finish({
+      layout, issuer: d.issuer.trim(), documentType: d.documentType, currency: sections[0].positions.currency, period,
+      sections, ignored: ignoredRows(pages, { consumed, classify, layout }),
+    });
+  }
   const accountNumber = readAccountNumber(pages, d, layout);
   const header = compilePattern(d.table.header, 'table.header');
   const ends = d.table.end.map((p, i) => compilePattern(p, `table.end[${i}]`));
@@ -403,15 +389,13 @@ export function parseWithDescription(pages, d, { layout = 'described-layout' } =
   };
   const ledger = d.signs === 'balance' ? readDepositLedger(pages, spec) : readSignedTable(pages, spec);
 
-  const known = d.ignore.map((r, i) => ({ re: compilePattern(r.pattern, `ignore[${i}].pattern`), reason: r.reason.trim() }));
   const classify = (t) => {
     if (forward) {
       const dated = spec.dateOf(t);
       const rest = dated ? collapse(dated.rest).replace(/\s*\S+$/, '') : t;
       if (forward.test(rest) || forward.test(t)) return 'Balance carried forward from the previous page; not a transaction';
     }
-    const hit = known.find((k) => k.re.test(t));
-    return hit ? hit.reason : null;
+    return reasonFor(t);
   };
   const ignored = ignoredRows(pages, { consumed: ledger.consumed, classify, layout });
   return finish({
@@ -435,7 +419,7 @@ export function parseWithDescription(pages, d, { layout = 'described-layout' } =
  * @returns {'cash'|'owed'}
  */
 export function printedConvention(statement) {
-  if (statement.documentType === 'chequing') return 'cash';
+  if (statement.documentType === 'chequing' || statement.documentType === INVESTMENT) return 'cash';
   const s = statement.sections?.[0];
   const close = Number(s?.closing?.balance) || 0;
   const open = Number(s?.opening?.balance) || 0;

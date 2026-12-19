@@ -19,6 +19,9 @@
  *                  form; every PRINTED opening/closing balance appears as a
  *                  figure on the page. A model cannot invent an account, a
  *                  period, or an anchor.
+ *   5. holdings    (v0.9.0, PCC R-1206) an investment section's holdings prove
+ *                  by statement-core's checkHoldings — to the share — and every
+ *                  holding's quantity and cost is a figure on the page.
  *
  * SOURCE
  *   { pages: string[][] }  the extracted rows per page (text-layer documents),
@@ -30,7 +33,7 @@
  */
 
 import { validateStatement, sectionToReconcileInput } from '../../../utilities/statement-model/src/index.js';
-import { reconcile, RECONCILE_STATUS } from '../../../utilities/statement-core/src/index.js';
+import { reconcile, checkHoldings, RECONCILE_STATUS } from '../../../utilities/statement-core/src/index.js';
 
 export const FAILURE = Object.freeze({
   SCHEMA: 'schema',
@@ -41,6 +44,9 @@ export const FAILURE = Object.freeze({
   ACCOUNT_NOT_IN_SOURCE: 'account-not-in-source',
   PERIOD_NOT_IN_SOURCE: 'period-not-in-source',
   ANCHOR_NOT_IN_SOURCE: 'anchor-not-in-source',
+  NO_HOLDINGS: 'no-holdings',
+  HOLDINGS_DO_NOT_PROVE: 'holdings-do-not-prove',
+  HOLDING_NOT_IN_SOURCE: 'holding-not-in-source',
   NO_SOURCE: 'no-source',
 });
 
@@ -100,6 +106,33 @@ function figureAppears(value, pageText) {
 }
 
 /**
+ * Every number on a page, any number of decimals, as magnitudes — quantities and per-share costs are not
+ * money. The page's letter-spaced lines ("5 7 9 . 8 0 2") are read too, as one unspaced text.
+ */
+function printedNumbers(allText) {
+  const values = new Set();
+  for (const m of allText.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+/g)) values.add(Number(m[0].replace(/,/g, '')));
+  const squeezed = allText.replace(/\s+/g, '');
+  return (n) => {
+    const v = Math.abs(Number(n));
+    if (v === 0) return true;
+    for (const x of values) if (Math.abs(x - v) < 1e-7) return true;
+    return v >= 100 && [String(v), v.toFixed(2), v.toLocaleString('en-CA', { maximumFractionDigits: 6 }), v.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })].some((f) => Math.abs(Number(f.replace(/,/g, '')) - v) < 1e-7 && squeezed.includes(f));
+  };
+}
+
+/** Is a holding's total cost printed, or is it quantity × a printed per-share cost (÷ 100 for a bond)? */
+function costIsPrinted(p, isPrinted, allText) {
+  if (p.bookCost == null || isPrinted(p.bookCost)) return true;
+  if (!p.quantity) return false;
+  for (const m of allText.matchAll(/(?:\d{1,3}(?:,\d{3})+|\d+)\.\d+/g)) {
+    const each = Number(m[0].replace(/,/g, ''));
+    for (const per of [1, 100]) if (Math.abs((p.quantity * each) / per - p.bookCost) <= 0.011) return true;
+  }
+  return false;
+}
+
+/**
  * Verify a proposal against a source.
  * @returns {{ ok: boolean, failures: object[], sections: object[], sourceKind: string }}
  */
@@ -129,7 +162,18 @@ export function verifyProposal(statement, source = {}) {
     } else if (r.status === RECONCILE_STATUS.UNVERIFIABLE) {
       failures.push({ code: FAILURE.UNVERIFIABLE, section: i, account: label, message: `section ${i} (${label}): unverifiable — ${JSON.stringify(r.balance.unknownKinds || [])}` });
     }
-    return { section: i, account: label, reconcile: r };
+    if ((statement.documentType === 'investment' || source.documentType === 'investment') && !section.positions) {
+      failures.push({ code: FAILURE.NO_HOLDINGS, section: i, account: label, message: `section ${i} (${label}): an investment account needs positions (closing is [] when nothing is held)` });
+    }
+    let holdings = null;
+    if (section.positions) {   // 5. holdings
+      holdings = checkHoldings(section.positions, section.closing.balance);
+      const where = `section ${i} (${label}, ${section.positions.currency})`;
+      for (const f of holdings.failures) failures.push({ code: FAILURE.HOLDINGS_DO_NOT_PROVE, section: i, account: label, message: `${where}: ${f}` });
+      const sequences = new Set(section.items.map((it) => it.sequence));
+      for (const a of section.positions.activity) if (!sequences.has(a.sequence)) failures.push({ code: FAILURE.HOLDINGS_DO_NOT_PROVE, section: i, account: label, message: `${where}: activity sequence ${a.sequence} is no item's` });
+    }
+    return { section: i, account: label, reconcile: r, holdings };
   });
 
   if (!pages) {
@@ -151,6 +195,9 @@ export function verifyProposal(statement, source = {}) {
     anchorCents.add(cents(section.opening.balance));
     anchorCents.add(cents(section.closing.balance));
   }
+  // A holding's row may print a date of its own (a bond's due date): it is covered by the holding.
+  const heldNames = statement.sections.flatMap((s) => (s.positions?.closing || []).map((p) => normalise(p.name)));
+  const heldCents = new Set(statement.sections.flatMap((s) => (s.positions?.closing || []).filter((p) => p.marketValue).map((p) => cents(p.marketValue))));
   const ignoredByPage = new Map();
   for (const row of statement.ignored) {
     if (!ignoredByPage.has(row.page)) ignoredByPage.set(row.page, []);
@@ -170,7 +217,8 @@ export function verifyProposal(statement, source = {}) {
       const explainedByAnchor = values.some((v) => anchorCents.has(cents(v)));
       const n = normalise(row);
       const explainedByIgnore = pageIgnored.some((ig) => ig.length >= 4 && (n.includes(ig) || ig.includes(n)));
-      if (!explainedByItem && !explainedByAnchor && !explainedByIgnore) {
+      const explainedByHolding = values.some((v) => heldCents.has(cents(v))) || heldNames.some((h) => h.includes(n));
+      if (!explainedByItem && !explainedByAnchor && !explainedByIgnore && !explainedByHolding) {
         failures.push({ code: FAILURE.UNCOVERED_ROW, page, text: String(row).slice(0, 160), message: `page ${page}: dated row with an amount is neither an item nor listed as ignored: "${String(row).slice(0, 120)}"` });
       }
     }
@@ -195,7 +243,16 @@ export function verifyProposal(statement, source = {}) {
       }
     }
   }
-  const endForms = printedDateForms(statement.period.end).map(normalise);
+  if (statement.sections.some((s) => s.positions)) {
+    const isPrinted = printedNumbers(allText);
+    for (const [i, section] of statement.sections.entries()) {
+      for (const p of section.positions?.closing || []) {
+        const missing = [['quantity', isPrinted(p.quantity)], ['bookCost', costIsPrinted(p, isPrinted, allText)]].filter(([, ok]) => !ok).map(([k]) => `${k} ${p[k]}`);
+        if (missing.length) failures.push({ code: FAILURE.HOLDING_NOT_IN_SOURCE, section: i, account: section.identity.accountNumber, message: `section ${i}: holding "${p.name}": ${missing.join(' and ')} does not appear in the source` });
+      }
+    }
+  }
+  const endForms =printedDateForms(statement.period.end).map(normalise);
   if (!endForms.some((f) => allNorm.includes(f))) {
     failures.push({ code: FAILURE.PERIOD_NOT_IN_SOURCE, message: `period end ${statement.period.end} appears in none of its printed forms in the source` });
   }

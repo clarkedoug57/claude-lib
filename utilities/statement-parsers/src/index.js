@@ -40,8 +40,10 @@ export { ParseError } from './common.js';
 // v0.8.0 (PCC R-1116): a layout kept as data — one reader follows any stored description.
 export {
   parseWithDescription, validateDescription, descriptionLeaks, describedFingerprint, printedConvention, withConvention,
-  compilePattern, mustMatcher, DESCRIPTION_VERSION, SIGN_MODES, WRAP_MODES, DESCRIBED_DOCUMENT_TYPES, MAX_PATTERN_CHARS,
+  compilePattern, mustMatcher, DESCRIPTION_VERSION, SIGN_MODES, WRAP_MODES, DESCRIBED_DOCUMENT_TYPES, MAX_PATTERN_CHARS, INVESTMENT,
 } from './described-layout.js';
+// v0.9.0 (PCC R-1206): what an investment layout's description may say.
+export { HOLDING_COLUMNS, TOTAL_COLUMNS, ACTIVITY_COLUMNS, HOLDING_WRAP_MODES } from './described-investment.js';
 
 const MODULES = [
   simpliiChequing, simpliiLineOfCredit, simpliiCreditCard, pcCreditCard, tdLineOfCredit, tdCreditCard,

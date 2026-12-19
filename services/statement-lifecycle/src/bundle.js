@@ -39,7 +39,7 @@ export function bundleFromStatement(statement, { document, resolveAccountKey } =
     return {
       accountKey: key,
       period: { start: period.start, end: period.end },
-      currency: statement.currency ?? null,
+      currency: section.positions?.currency ?? statement.currency ?? null,   // v0.9.0: one investment account may hold two
       opening: section.opening ? { balance: section.opening.balance, printed: section.opening.printed === true } : null,
       closing: section.closing ? { balance: section.closing.balance, printed: section.closing.printed === true } : null,
       items: section.items || [],

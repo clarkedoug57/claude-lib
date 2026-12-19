@@ -62,7 +62,9 @@ function addUsage(total, u = {}) {
 
 /**
  * Run the agent over one document.
- * @param {{ source: { fileName?, pages?: string[][], pdf?: { base64, mediaType }, pageCount? },
+ * source.documentType (v0.9.0) is the PERSON's answer when they gave one: 'chequing', 'credit-card',
+ * 'line-of-credit' or 'investment'. An investment reading must carry its holdings.
+ * @param {{ source: { fileName?, pages?: string[][], pdf?: { base64, mediaType }, pageCount?, documentType? },
  *           model: { propose: Function }, options?: object }} p
  */
 export async function runLayoutAgent({ source, model, options = {} }) {
@@ -71,7 +73,7 @@ export async function runLayoutAgent({ source, model, options = {} }) {
   const usage = emptyUsage();
   const rounds = [];
   const messages = [documentMessage(source)];
-  const toolDefs = tools();
+  const toolDefs = tools(source.documentType ?? null);
 
   // For a text document the verifier's source is the extracted rows. For an
   // image document it is the model's transcription, once one arrives.
@@ -126,7 +128,7 @@ export async function runLayoutAgent({ source, model, options = {} }) {
     if (proposal) {
       lastStatement = proposal.input;
       const verifierSource = textSource || (transcription ? { kind: 'transcription', pages: transcription } : {});
-      const verification = verifyProposal(lastStatement, verifierSource);
+      const verification = verifyProposal(lastStatement, { ...verifierSource, documentType: source.documentType ?? null });
       round.failures = verification.failures;
       round.sourceKind = verification.sourceKind;
       if (verification.ok) {
